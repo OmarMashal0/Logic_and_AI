@@ -1,0 +1,19 @@
+import unittest
+from src import graph_io
+
+
+class InputTests(unittest.TestCase):
+    def test_manual_labels_duplicates_and_isolates(self):
+        self.assertTrue(hasattr(graph_io, "parse_manual"), "Manual parser is missing")
+        parsed = graph_io.parse_manual(4, "1 2\n2 1\n\n2 3", 1)
+        self.assertEqual(parsed.graph.edges, ((0, 1), (1, 2)))
+        self.assertEqual(parsed.duplicates_ignored, 1)
+        self.assertEqual(parsed.graph.adjacency[3], ())
+        self.assertEqual(graph_io.parse_manual(4, "0 1\n1 2", 0).graph.edges, parsed.graph.edges)
+
+    def test_manual_errors_identify_line(self):
+        self.assertTrue(hasattr(graph_io, "parse_manual"), "Manual parser is missing")
+        for text in ["1 1", "1 5", "a 2", "1,2", "1 2 3"]:
+            with self.subTest(text=text), self.assertRaisesRegex(ValueError, "Line 1"):
+                graph_io.parse_manual(4, text)
+        self.assertEqual(graph_io.parse_manual(3, "").graph.edges, ())
