@@ -32,3 +32,17 @@ class FixedSearchTests(unittest.TestCase):
                 self.assertEqual(result.valid, expected, (bits, k))
                 if expected:
                     self.assertTrue(validate_colouring(graph, result.colouring, k))
+
+
+class MinimumTests(unittest.TestCase):
+    def test_minimum_known_graphs(self):
+        cases = [(TRIANGLE, 3), (Graph(4, ((0, 1), (1, 2), (2, 3), (0, 3))), 2),
+                 (Graph(4), 1), (Graph(5, ((0, 1), (1, 2), (0, 2), (3, 4))), 3)]
+        for graph, expected in cases:
+            result = backtracking.solve(graph, SolverSettings())
+            self.assertTrue(result.minimum_proved)
+            self.assertEqual(result.colours_used, expected)
+            self.assertEqual(result.lower_bound, expected)
+            self.assertEqual(result.upper_bound, expected)
+            self.assertEqual(result.targets_tested, tuple(range(1, expected + 1)))
+            self.assertTrue(validate_colouring(graph, result.colouring))

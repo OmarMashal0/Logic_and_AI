@@ -34,13 +34,20 @@ class _Search:
 
 
 def solve(graph: Graph, settings: SolverSettings) -> SolverResult:
-    """Solve a fixed-k decision problem, preserving original internal vertex order."""
-    if settings.goal != "fixed_k":
-        raise NotImplementedError("Minimum search is not available yet.")
+    """Find a fixed-k colouring or prove a minimum by exhausting smaller targets."""
     started = perf_counter()
     search = _Search(graph)
-    colouring = search.search(0, settings.k)
+    targets = range(1, graph.vertex_count + 1) if settings.goal == "minimum" else (settings.k,)
+    tested = []
+    colouring = None
+    for k in targets:
+        tested.append(k)
+        search.colours[:] = [0] * graph.vertex_count
+        colouring = search.search(0, k)
+        if colouring is not None:
+            break
     valid = colouring is not None
+    proved = valid and settings.goal == "minimum"
     return SolverResult(
         algorithm="backtracking", goal=settings.goal, target_k=settings.k,
         colouring=colouring, valid=valid,
@@ -49,6 +56,9 @@ def solve(graph: Graph, settings: SolverSettings) -> SolverResult:
         recursive_calls=search.calls, assignments=search.assignments,
         backtracks=search.backtracks,
         termination_reason="solution_found" if valid else "search_exhausted",
-        infeasible=not valid, targets_tested=(settings.k,),
-        time_limit_s=settings.time_limit_s, max_calls=settings.max_calls,
+        minimum_proved=proved, infeasible=not valid,
+        lower_bound=len(set(colouring)) if proved else None,
+        upper_bound=len(set(colouring)) if valid else None,
+        targets_tested=tuple(tested), time_limit_s=settings.time_limit_s,
+        max_calls=settings.max_calls,
     )
