@@ -93,3 +93,24 @@ def to_dimacs(graph: Graph) -> str:
     lines = [f"p edge {graph.vertex_count} {len(graph.edges)}"]
     lines.extend(f"e {u + 1} {v + 1}" for u, v in graph.edges)
     return "\n".join(lines) + "\n"
+
+
+def count_conflicts(graph: Graph, colouring: tuple[int, ...] | list[int]) -> int:
+    """Count each same-colour edge once; reject incomplete or malformed assignments."""
+    if len(colouring) != graph.vertex_count or any(type(c) is not int or c < 1 for c in colouring):
+        raise ValueError("A complete colouring requires one positive integer colour per vertex.")
+    return sum(colouring[u] == colouring[v] for u, v in graph.edges)
+
+
+def validate_colouring(graph: Graph, colouring, k: int | None = None) -> bool:
+    """Check a solution independently of any solver; return False for invalid data."""
+    if not isinstance(colouring, (tuple, list)):
+        return False
+    if k is not None and (type(k) is not int or k < 1):
+        return False
+    try:
+        if count_conflicts(graph, colouring) != 0:
+            return False
+    except ValueError:
+        return False
+    return k is None or all(c <= k for c in colouring)
