@@ -55,10 +55,10 @@ def parse_manual(vertex_count: int, edge_text: str, label_base: int = 1) -> Pars
 
 
 def parse_dimacs(value: str | bytes, source_name: str = "Uploaded graph") -> ParsedGraph:
-    """Load DIMACS p edge / e records; require declared and unique counts to agree."""
+    """Load DIMACS p edge / e records; accept declared unique counts or legacy record counts."""
     n = declared = None
     edges = set()
-    duplicates = 0
+    duplicates = records = 0
     for line, text in enumerate(_text(value).splitlines(), 1):
         parts = text.split()
         if not parts or parts[0] == "c":
@@ -71,20 +71,21 @@ def parse_dimacs(value: str | bytes, source_name: str = "Uploaded graph") -> Par
             except ValueError as exc:
                 raise ValueError(f"Line {line}: header counts must be integers.") from exc
             Graph(n)
-            if declared < 0 or declared > n * (n - 1) // 2:
+            if declared < 0 or declared > n * (n - 1):
                 raise ValueError(f"Line {line}: invalid edge count for a simple graph.")
         elif parts[0] == "e":
             if n is None:
                 raise ValueError(f"Line {line}: the header must precede edges.")
             edge = _edge(parts[1:], n, 1, line)
+            records += 1
             duplicates += edge in edges
             edges.add(edge)
         else:
             raise ValueError(f"Line {line}: unknown DIMACS record '{parts[0]}'.")
     if n is None:
         raise ValueError("Missing 'p edge n m' header.")
-    if len(edges) != declared:
-        raise ValueError(f"Header declares {declared} edges but found {len(edges)} unique edges ({duplicates} duplicates).")
+    if declared not in (len(edges), records):
+        raise ValueError(f"Header declares {declared} edges but found {len(edges)} unique edges and {records} records ({duplicates} duplicates).")
     return ParsedGraph(Graph(n, tuple(edges), 1, source_name), duplicates)
 
 

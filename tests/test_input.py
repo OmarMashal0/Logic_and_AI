@@ -29,9 +29,16 @@ class DimacsTests(unittest.TestCase):
 
     def test_dimacs_rejects_bad_counts_and_records(self):
         self.assertTrue(hasattr(graph_io, "parse_dimacs"), "DIMACS loader is missing")
-        for text in ["e 1 2", "p edge 3 2\ne 1 2", "p edge 3 2\ne 1 2\ne 2 1",
+        for text in ["e 1 2", "p edge 3 2\ne 1 2", 
                      "p edge 3 1\ne 1 4", "p edge 3 0\np edge 3 0", "p edge 3 0\nx 1 2"]:
             with self.subTest(text=text), self.assertRaises(ValueError):
                 graph_io.parse_dimacs(text)
         with self.assertRaisesRegex(ValueError, "UTF-8"):
             graph_io.parse_dimacs(b"\xff")
+
+
+class LegacyDimacsTests(unittest.TestCase):
+    def test_header_may_count_directed_records(self):
+        parsed = graph_io.parse_dimacs("p edge 2 2\ne 1 2\ne 2 1")
+        self.assertEqual(parsed.graph.edges, ((0, 1),))
+        self.assertEqual(parsed.duplicates_ignored, 1)
