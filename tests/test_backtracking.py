@@ -46,3 +46,38 @@ class MinimumTests(unittest.TestCase):
             self.assertEqual(result.upper_bound, expected)
             self.assertEqual(result.targets_tested, tuple(range(1, expected + 1)))
             self.assertTrue(validate_colouring(graph, result.colouring))
+
+
+class LimitTests(unittest.TestCase):
+    def test_call_limit_is_not_infeasibility(self):
+        result = backtracking.solve(TRIANGLE, SolverSettings(goal="fixed_k", k=2, max_calls=1))
+        self.assertEqual(result.termination_reason, "call_limit")
+        self.assertFalse(result.infeasible)
+        self.assertIsNone(result.colouring)
+
+    def test_cancel_before_search(self):
+        result = backtracking.solve(TRIANGLE, SolverSettings(), should_cancel=lambda: True)
+        self.assertEqual(result.termination_reason, "cancelled")
+        self.assertFalse(result.minimum_proved)
+        self.assertFalse(result.infeasible)
+        self.assertEqual(result.recursive_calls, 0)
+
+    def test_timeout_is_not_failure(self):
+        result = backtracking.solve(TRIANGLE, SolverSettings(time_limit_s=1e-12))
+        self.assertEqual(result.termination_reason, "time_limit")
+        self.assertFalse(result.infeasible)
+        self.assertFalse(result.minimum_proved)
+
+    def test_budget_is_shared_between_targets(self):
+        result = backtracking.solve(TRIANGLE, SolverSettings(max_calls=3))
+        self.assertEqual(result.termination_reason, "call_limit")
+        self.assertEqual(result.recursive_calls, 3)
+        self.assertFalse(result.minimum_proved)
+
+    def test_progress_is_immutable_and_final(self):
+        snapshots = []
+        result = backtracking.solve(TRIANGLE, SolverSettings(), progress_callback=snapshots.append)
+        self.assertGreaterEqual(len(snapshots), 2)
+        self.assertIsInstance(snapshots[0].colouring, tuple)
+        self.assertEqual(snapshots[-1].colouring, result.colouring)
+        self.assertEqual(snapshots[-1].recursive_calls, result.recursive_calls)
