@@ -1,0 +1,26 @@
+[
+  {
+    "file": "myciel3.col",
+    "source": "https://mat.tepper.cmu.edu/COLOR/instances/myciel3.col",
+    "sha256": "45aa999c3142028995869f383e0c1936fb133bdf3b1589ad5633289a3228b2e4",
+    "vertices": 11,
+    "unique_edges": 20,
+    "duplicate_records": 0
+  },
+  {
+    "file": "myciel4.col",
+    "source": "https://mat.tepper.cmu.edu/COLOR/instances/myciel4.col",
+    "sha256": "7eb84027ef3ba0a8337c871b4342a06d97ea4a8e31121c9e2cee946f6a49afb3",
+    "vertices": 23,
+    "unique_edges": 71,
+    "duplicate_records": 0
+  },
+  {
+    "file": "queen5_5.col",
+    "source": "https://mat.tepper.cmu.edu/COLOR/instances/queen5_5.col",
+    "sha256": "d3b770332eb3897d35a7332baece51ea7bce99150bb900f49b27eff234d8cfac",
+    "vertices": 25,
+    "unique_edges": 160,
+    "duplicate_records": 160
+  }
+]
