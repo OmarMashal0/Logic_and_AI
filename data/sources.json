@@ -22,5 +22,29 @@
     "vertices": 25,
     "unique_edges": 160,
     "duplicate_records": 160
+  },
+  {
+    "file": "DSJC125.1.col",
+    "source": "https://mat.tepper.cmu.edu/COLOR04/INSTANCES/DSJC125.1.col",
+    "sha256": "391a413b3eda8dc7efeedbcca75d4670c6d68e9846737941012abcb5f0782ba7",
+    "vertices": 125,
+    "unique_edges": 736,
+    "duplicate_records": 0
+  },
+  {
+    "file": "DSJC250.5.col",
+    "source": "https://mat.tepper.cmu.edu/COLOR04/INSTANCES/DSJC250.5.col",
+    "sha256": "a477dcea873f16a77cf1b28a9a25880fcee5889caf100278350c80bb43915e60",
+    "vertices": 250,
+    "unique_edges": 15668,
+    "duplicate_records": 0
+  },
+  {
+    "file": "DSJC500.5.col",
+    "source": "https://mat.tepper.cmu.edu/COLOR04/INSTANCES/DSJC500.5.col",
+    "sha256": "6ad680975652ea6c1d57652c90aba96cba25c4b921b670281c813edbd2ef7708",
+    "vertices": 500,
+    "unique_edges": 62624,
+    "duplicate_records": 0
   }
 ]

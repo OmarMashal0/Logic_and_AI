@@ -22,4 +22,7 @@ class BenchmarkTests(unittest.TestCase):
 
     def test_source_checksums(self):
         for source in json.loads((DATA / "sources.json").read_text()):
-            self.assertEqual(hashlib.sha256((DATA / source["file"]).read_bytes()).hexdigest(), source["sha256"])
+            raw = (DATA / source["file"]).read_bytes()
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), source["sha256"])
+            graph = parse_dimacs(raw).graph
+            self.assertEqual((graph.vertex_count, len(graph.edges)), (source["vertices"], source["unique_edges"]))
