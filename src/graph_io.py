@@ -52,3 +52,44 @@ def parse_manual(vertex_count: int, edge_text: str, label_base: int = 1) -> Pars
             duplicates += 1
         edges.add(edge)
     return ParsedGraph(Graph(vertex_count, tuple(edges), label_base), duplicates)
+
+
+def parse_dimacs(value: str | bytes, source_name: str = "Uploaded graph") -> ParsedGraph:
+    """Load DIMACS p edge / e records; require declared and unique counts to agree."""
+    n = declared = None
+    edges = set()
+    duplicates = 0
+    for line, text in enumerate(_text(value).splitlines(), 1):
+        parts = text.split()
+        if not parts or parts[0] == "c":
+            continue
+        if parts[0] == "p":
+            if n is not None or len(parts) != 4 or parts[1] != "edge":
+                raise ValueError(f"Line {line}: expected one 'p edge n m' header.")
+            try:
+                n, declared = int(parts[2]), int(parts[3])
+            except ValueError as exc:
+                raise ValueError(f"Line {line}: header counts must be integers.") from exc
+            Graph(n)
+            if declared < 0 or declared > n * (n - 1) // 2:
+                raise ValueError(f"Line {line}: invalid edge count for a simple graph.")
+        elif parts[0] == "e":
+            if n is None:
+                raise ValueError(f"Line {line}: the header must precede edges.")
+            edge = _edge(parts[1:], n, 1, line)
+            duplicates += edge in edges
+            edges.add(edge)
+        else:
+            raise ValueError(f"Line {line}: unknown DIMACS record '{parts[0]}'.")
+    if n is None:
+        raise ValueError("Missing 'p edge n m' header.")
+    if len(edges) != declared:
+        raise ValueError(f"Header declares {declared} edges but found {len(edges)} unique edges ({duplicates} duplicates).")
+    return ParsedGraph(Graph(n, tuple(edges), 1, source_name), duplicates)
+
+
+def to_dimacs(graph: Graph) -> str:
+    """Export with DIMACS one-based endpoints regardless of displayed labels."""
+    lines = [f"p edge {graph.vertex_count} {len(graph.edges)}"]
+    lines.extend(f"e {u + 1} {v + 1}" for u, v in graph.edges)
+    return "\n".join(lines) + "\n"
