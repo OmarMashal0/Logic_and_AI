@@ -64,6 +64,12 @@
     apply(event.key === 'Home' ? 0.45 : ratio + (event.key === 'ArrowLeft' ? -0.02 : 0.02), true);
   });
   divider.addEventListener('dblclick', () => apply(0.45, true));
+  function fitHeight() {
+    const remaining = Math.max(1, window.innerHeight - root.getBoundingClientRect().top);
+    root.style.setProperty('--workspace-height', `${remaining}px`);
+  }
+  window.addEventListener('resize', fitHeight);
+  fitHeight();
   apply(ratio);
 })();
 </script>

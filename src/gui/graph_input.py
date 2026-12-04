@@ -136,7 +136,7 @@ def _render_result(graph, result):
 
 def render_graph_panel(parsed=None, result=None, graph_renderer=None):
     """Reserve a bounded canvas; Member 4 can supply renderer(graph, result)."""
-    with st.container(border=True, key="graph_canvas"):
+    with st.container(border=False, key="graph_canvas"):
         st.subheader("Graph view")
         if parsed is None:
             st.caption("The graph will appear here. Enter and validate a graph to begin.")
@@ -182,7 +182,7 @@ def render_backtracking_page(graph_renderer=None):
     running = "job" in st.session_state
     with st.container(key="split_workspace"):
         controls, workspace = st.columns([45, 55], gap="small")
-        with controls, st.container(border=True, key="controls_panel", gap="xxsmall"):
+        with controls, st.container(border=False, key="controls_panel", gap="xxsmall"):
             inputs, settings_panel = st.columns([1, 1], gap="medium")
             with inputs, st.container(gap="xxsmall"):
                 parsed = render_graph_input(running)

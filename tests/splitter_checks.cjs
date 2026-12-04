@@ -6,7 +6,7 @@ const vm = require('node:vm');
 // Exercise the real divider's state transitions without a browser dependency.
 function element() {
   return {
-    style: {}, attributes: {}, events: {}, children: [], dataset: {},
+    style: { setProperty(key, value) { this[key] = value; } }, attributes: {}, events: {}, children: [], dataset: {},
     setAttribute(key, value) { this.attributes[key] = value; },
     addEventListener(key, fn) { this.events[key] = fn; },
     removeEventListener(key) { delete this.events[key]; },
@@ -19,9 +19,12 @@ row.children = [element(), element()];
 row.children.forEach(c => c.dataset.testid = 'stColumn');
 row.querySelector = () => null;
 row.getBoundingClientRect = () => ({ left: 0, width: 1012 });
-const root = { querySelectorAll: () => [row] };
+const root = element();
+root.querySelectorAll = () => [row];
+root.getBoundingClientRect = () => ({ top: 100 });
 const saved = new Map();
 const context = {
+  window: { innerHeight: 900, addEventListener(key, fn) { this[key] = fn; } },
   document: { querySelector: () => root, createElement: element },
   sessionStorage: { getItem: key => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) },
 };
@@ -29,6 +32,10 @@ const source = fs.readFileSync(path.join(__dirname, '../src/gui/assets/workspace
   .replace('<script>', '').replace('</script>', '');
 vm.runInNewContext(source, context);
 const divider = row.children[2];
+assert.equal(root.style['--workspace-height'], '800px');
+context.window.innerHeight = 700;
+context.window.resize();
+assert.equal(root.style['--workspace-height'], '600px');
 assert.equal(divider.attributes['aria-valuenow'], '45');
 assert.equal(row.children[0].style.gridColumn, '1');
 assert.equal(row.children[1].style.gridColumn, '3');
