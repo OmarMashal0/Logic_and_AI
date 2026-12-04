@@ -1,14 +1,14 @@
-"""Single-run bridge for a responsive UI; workers never call Streamlit."""
+"""Run the solver in a worker without calling Streamlit."""
 from threading import Event, Lock, Thread
 from ..backtracking import solve
 from ..models import Graph, SolverSettings
 
 
 class SearchJob:
-    """One exact-search job, with bounded progress storage and cooperative stop."""
+    """One background search with a stop flag."""
 
     def __init__(self, graph: Graph, settings: SolverSettings):
-        """Capture immutable inputs and allocate session-owned synchronization."""
+        """Store inputs and set up the worker."""
         self.graph, self.settings = graph, settings
         self.done = Event()
         self._cancel = Event()
@@ -17,20 +17,20 @@ class SearchJob:
         self._thread = Thread(target=self._run, daemon=True, name="graph-search")
 
     def start(self):
-        """Start once; another start is rejected by Python's thread contract."""
+        """Start the worker once."""
         self._thread.start()
 
     def cancel(self):
-        """Request cooperative cancellation at the next solver check."""
+        """Ask the solver to stop."""
         self._cancel.set()
 
     def _on_progress(self, progress):
-        """Keep only the latest immutable snapshot, never an unbounded event queue."""
+        """Store only the latest progress update."""
         with self._lock:
             self._progress = progress
 
     def _run(self):
-        """Capture errors for the UI and always signal completion."""
+        """Run the solver and store the result or error."""
         try:
             result = solve(self.graph, self.settings, self._on_progress, self._cancel.is_set)
             with self._lock:
@@ -42,6 +42,6 @@ class SearchJob:
             self.done.set()
 
     def snapshot(self):
-        """Read a consistent progress/result/error triple without touching UI state."""
+        """Read the progress, result and error under the lock."""
         with self._lock:
             return self._progress, self._result, self._error

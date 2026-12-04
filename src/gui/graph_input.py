@@ -1,4 +1,4 @@
-"""Member 1's input controls and exact-solver screen, ready for app integration."""
+"""Graph input and backtracking controls."""
 from pathlib import Path
 import streamlit as st
 from ..graph_io import parse_manual, parse_dimacs, validate_colouring, to_dimacs
@@ -12,20 +12,20 @@ DATA = Path(__file__).resolve().parents[2] / "data"
 
 
 def _clear_result():
-    """Invalidate metrics when the graph or settings change."""
+    """Clear old results."""
     for key in ("result", "result_graph", "history"):
         st.session_state.pop(key, None)
 
 
 def _invalidate_graph():
-    """Require validation again after input edits; never show stale solutions."""
+    """Clear old graph checks and results after an edit."""
     st.session_state.pop("parsed_graph", None)
     st.session_state.pop("input_error", None)
     _clear_result()
 
 
 def _reset():
-    """Clear graph, results, file selection and run history."""
+    """Reset graph input and results."""
     job = st.session_state.pop("job", None)
     if job is not None:
         job.cancel()
@@ -37,8 +37,20 @@ def _reset():
     st.session_state["upload_version"] = st.session_state.get("upload_version", 0) + 1
 
 
+def parse_current_input():
+    """Check whichever graph input is selected."""
+    source, n, text, raw, name = st.session_state["input_candidate"]
+    if source == "Manual input":
+        return parse_manual(n, text, st.session_state.get("label_base", 1))
+    if source == "Upload DIMACS file":
+        if raw is None:
+            raise ValueError("Choose a .col graph file first.")
+        return parse_dimacs(raw, name)
+    return parse_dimacs((DATA / name).read_bytes(), name)
+
+
 def render_graph_input(disabled: bool = False, settings_renderer=None):
-    """Render reusable controls and return the last validated ParsedGraph or None."""
+    """Show graph input and return the last valid graph."""
     st.html('<div class="section-heading"><strong>Graph</strong></div>')
     source = st.segmented_control("Input source", ("Manual input", "Upload DIMACS file", "Benchmark"),
                       format_func={"Manual input": "Manual", "Upload DIMACS file": "Upload", "Benchmark": "Dataset"}.get,
@@ -99,7 +111,7 @@ def render_graph_input(disabled: bool = False, settings_renderer=None):
 
 
 def _render_result(graph, result):
-    """Display proof status without presenting a retained upper bound as a minimum."""
+    """Show the result and whether the minimum was proved."""
     if result.valid and not validate_colouring(graph, result.colouring, result.target_k):
         st.error("The returned colouring failed validation. Do not use this result.")
         return
@@ -123,7 +135,7 @@ def _render_result(graph, result):
         if result.goal == "minimum":
             st.write("Proved lower bound:", result.lower_bound)
             st.write("Feasible upper bound:", result.upper_bound)
-        st.caption(f"Assignments: {result.assignments:,} ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Backtracks: {result.backtracks:,}")
+        st.caption(f"Assignments: {result.assignments:,} ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Backtracks: {result.backtracks:,}")
         st.caption("Targets tested: " + ", ".join(map(str, result.targets_tested)))
         st.caption(f"Conflicts: {result.conflicts if result.conflicts is not None else 'unavailable'}")
         st.caption("Run history resets when input/settings change. Repeated exact runs measure timing variation.")
@@ -136,7 +148,7 @@ def _render_result(graph, result):
 
 
 def render_graph_panel(parsed=None, result=None, graph_renderer=None):
-    """Full-panel graph layer with its heading and empty-state text grouped above."""
+    """Show the graph area, title and appearance control."""
     with st.container(border=False, key="graph_canvas"):
         st.html('<div class="graph-grid" aria-hidden="true"></div>')
         with st.container(horizontal=True, horizontal_alignment="distribute",
@@ -158,13 +170,12 @@ def render_graph_panel(parsed=None, result=None, graph_renderer=None):
 
 @st.fragment(run_every=0.2)
 def _poll_job():
-    """Poll the worker on the script thread; Stop never waits for search completion."""
+    """Read worker updates and handle Stop."""
     job = st.session_state.get("job")
     if job is None:
         return
     if job.done.is_set():
-        # Completion is published after the result under the worker lock.
-        # Read the final snapshot only after observing completion.
+        # Read the final result only after the worker finishes.
         progress, result, error = job.snapshot()
         st.session_state.pop("job", None)
         if error is not None:
@@ -184,7 +195,7 @@ def _poll_job():
 
 
 def render_search_settings(running=False):
-    """Compact search controls that can occupy the spare space beside the editor."""
+    """Show the goal and optional search limits."""
     st.html('<div class="section-heading"><strong>Search</strong></div>')
     goal_label = st.segmented_control(
         "Goal", ("Find minimum colours", "Find a colouring with k colours"),
@@ -214,7 +225,7 @@ def render_search_settings(running=False):
 
 
 def render_backtracking_page(graph_renderer=None):
-    """Compact 45/55 workbench; all controls left, graph alone on the right."""
+    """Show controls on the left and the graph on the right."""
     st.set_page_config(page_title="Graph Colouring Solver", layout="wide")
     apply_workspace_style()
     apply_theme(st.session_state.get("appearance", DEFAULT_THEME))
@@ -224,13 +235,14 @@ def render_backtracking_page(graph_renderer=None):
         with controls, st.container(border=False, key="controls_panel", gap="xxsmall"):
             with st.container(key="project_heading", gap="xxsmall"):
                 st.html('<div class="workbench-title"><strong>Graph Colouring</strong><span>Backtracking solver</span></div>')
-            settings_value = []
+            settings = None
+
             def search_controls():
-                """Capture the settings rendered alongside the graph editor."""
-                settings_value.append(render_search_settings(running))
+                """Read settings from beside the edge editor."""
+                nonlocal settings
+                settings = render_search_settings(running)
             with st.container(gap="xxsmall", key="graph_input_section"):
                 parsed = render_graph_input(running, settings_renderer=search_controls)
-            settings = settings_value[0]
             if "job" in st.session_state:
                 _poll_job()
             if st.session_state.get("run_error"):
@@ -244,15 +256,7 @@ def render_backtracking_page(graph_renderer=None):
                     st.session_state.pop("result", None)
                     st.session_state.pop("run_error", None)
                     try:
-                        source, n, text, raw, name = st.session_state["input_candidate"]
-                        if source == "Manual input":
-                            parsed = parse_manual(n, text, st.session_state.get("label_base", 1))
-                        elif source == "Upload DIMACS file":
-                            if raw is None:
-                                raise ValueError("Choose a .col graph file first.")
-                            parsed = parse_dimacs(raw, name)
-                        else:
-                            parsed = parse_dimacs((DATA / name).read_bytes(), name)
+                        parsed = parse_current_input()
                         st.session_state["parsed_graph"] = parsed
                         st.session_state.pop("input_error", None)
                     except (ValueError, OSError) as exc:

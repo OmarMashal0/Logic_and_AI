@@ -8,7 +8,7 @@ from .reporting import result_json
 
 
 def main(argv=None):
-    """Parse a graph and settings, solve, and print a JSON result or input error."""
+    """Read the options, solve the graph and print JSON."""
     parser = argparse.ArgumentParser(description="Exact graph colouring")
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--file", type=Path, help="DIMACS .col file")

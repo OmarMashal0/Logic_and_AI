@@ -1,22 +1,18 @@
-"""Exact colouring using Lab 4's choose, explore, un-choose pattern.
-
-Search a fresh assignment for each increasing colour target. A stopped search
-is not an exhausted search. Colour 0 means unassigned; display colours are 1..k.
-"""
+"""Backtracking colouring: choose, explore, un-choose."""
 from time import perf_counter
 from .models import (Graph, SolverSettings, SolverResult, Progress,
                      ProgressCallback, CancellationCheck)
 
 
 class _Stopped(Exception):
-    """Internal control flow for a deadline, cancellation or call budget."""
+    """Stop a search when a limit is reached."""
 
 
 class _Search:
-    """Mutable state private to one run; callbacks receive immutable snapshots."""
+    """Colours and counters for one search."""
 
     def __init__(self, graph, settings, started, progress, cancel):
-        """Create one shared deadline and counters for all attempted targets."""
+        """Set up the colours, counters and deadline."""
         self.graph, self.settings, self.started = graph, settings, started
         self.progress, self.cancel = progress, cancel
         self.deadline = started + settings.time_limit_s
@@ -26,14 +22,14 @@ class _Search:
         self.target = 1
 
     def check(self):
-        """Check elapsed/cancel limits, even while undoing an exhausted branch."""
+        """Stop if cancelled or out of time."""
         if self.cancel is not None and self.cancel():
             raise _Stopped("cancelled")
         if perf_counter() >= self.deadline:
             raise _Stopped("time_limit")
 
     def emit(self, force=False, colouring=None):
-        """Publish at most 20 partial snapshots per second, plus target/final events."""
+        """Send progress at most every 0.05 seconds, unless forced."""
         now = perf_counter()
         if self.progress is not None and (force or now - self.last_progress >= 0.05):
             values = tuple(self.colours) if colouring is None else tuple(colouring)
@@ -52,18 +48,17 @@ class _Search:
             self.check()
             return tuple(self.colours)
         forbidden = {self.colours[v] for v in self.graph.adjacency[index]}
-        # Rename symmetric colour classes canonically: only introduce used + 1.
-        # Every feasible partition has such a labelling, so this preserves proofs.
+        # Try one new colour at a time; renamed copies give the same answer.
         for colour in range(1, min(k, used + 1) + 1):
             self.check()
             if colour in forbidden:
                 continue
-            self.colours[index] = colour
+            self.colours[index] = colour  # choose
             self.assignments += 1
-            found = self.search(index + 1, k, max(used, colour))
+            found = self.search(index + 1, k, max(used, colour))  # explore
             if found is not None:
                 return found
-            self.colours[index] = 0
+            self.colours[index] = 0  # un-choose
             self.backtracks += 1
         return None
 
@@ -71,12 +66,7 @@ class _Search:
 def solve(graph: Graph, settings: SolverSettings,
           progress_callback: ProgressCallback | None = None,
           should_cancel: CancellationCheck | None = None) -> SolverResult:
-    """Solve fixed-k or prove a minimum; preserve feasible incumbents on cutoff.
-
-    Pure Python, no Streamlit imports. Callback exceptions propagate to the caller.
-    Call counts include terminal recursive calls and span every colour target.
-    The trivial all-distinct colouring supplies a valid upper bound in minimum mode.
-    """
+    """Find a colouring for k colours, or find the minimum. Keep a valid upper bound on cutoff."""
     started = perf_counter()
     search = _Search(graph, settings, started, progress_callback, should_cancel)
     tested = []
@@ -111,7 +101,7 @@ def solve(graph: Graph, settings: SolverSettings,
     except _Stopped as stop:
         reason = str(stop)
     valid = colouring is not None
-    # Publish the returned complete incumbent rather than a stale partial branch.
+    # The final update must match the returned colouring.
     search.emit(force=True, colouring=colouring or (0,) * graph.vertex_count)
     return SolverResult(
         algorithm="backtracking", goal=settings.goal, target_k=settings.k,

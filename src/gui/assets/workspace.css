@@ -1,5 +1,5 @@
 <style>
-/* This app is a full-screen workbench, not a vertically scrolling document. */
+/* Full-screen layout. */
 [data-testid="stHeader"], [data-testid="stToolbar"], footer {
     display: none !important;
 }
@@ -14,12 +14,6 @@
     height: 100dvh; min-height: 0; box-sizing: border-box;
     padding: 1rem 1.25rem;
     border: 0; border-radius: 0; background: transparent;
-}
-.st-key-controls_panel { overflow: auto; padding-bottom: 6rem; }
-.st-key-run_action {
-    position: fixed; bottom: 1rem; left: 1.25rem;
-    width: calc(var(--grid-left, calc(45vw + 6.6px)) - 12px - 2.5rem) !important;
-    padding-top: 0.5rem; background-color: var(--app-background); z-index: 5;
 }
 .st-key-controls_panel [data-testid="stAlert"] {
     border: 0; background: transparent; padding: 0;
@@ -72,7 +66,7 @@
 .graph-divider:hover::after, .graph-divider:focus-visible::after { width: 4px; left: 4px; }
 .graph-divider:focus-visible { outline: 2px solid #5C6B8A; outline-offset: -2px; }
 
-/* Compact workbench controls: one spacing scale, one field shape. */
+/* Only the controls panel scrolls. */
 .st-key-controls_panel {
     height: calc(100dvh - 76px) !important; max-height: calc(100dvh - 76px) !important;
     overflow-y: auto !important; overflow-x: hidden;
@@ -81,7 +75,7 @@
     scrollbar-width: thin; scrollbar-color: var(--app-border) transparent;
 }
 .st-key-controls_panel > div { min-height: min-content; height: auto !important; }
-/* Fixed-height flex parents otherwise shrink every section to fit, causing overlap. */
+/* Stop flex rows from shrinking and overlapping. */
 .st-key-controls_panel [data-testid="stVerticalBlock"] > div {
     flex-shrink: 0 !important;
 }
@@ -159,10 +153,6 @@
 .st-key-run_action button { min-height: 40px; font-weight: 650; }
 .st-key-controls_panel [data-testid="stExpander"] { border: 0; border-top: 1px solid var(--app-border); border-radius: 0; }
 .st-key-graph_header h3 { font-size: 1rem; font-weight: 500; color: var(--app-muted) !important; }
-.st-key-validate_graph button {
-    background: color-mix(in srgb, var(--app-accent) 15%, var(--app-surface)) !important;
-    border-color: var(--app-accent) !important;
-}
 .st-key-controls_panel [data-baseweb="input"]:focus-within,
 .st-key-controls_panel [data-baseweb="select"] > div:focus-within {
     outline: 2px solid color-mix(in srgb, var(--app-accent) 35%, transparent);

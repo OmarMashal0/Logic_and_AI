@@ -1,4 +1,4 @@
-"""Three workbench palettes, independent of solver and graph-colour categories."""
+"""Light, navy and dark interface colours."""
 import streamlit as st
 
 DEFAULT_THEME = "Navy"
@@ -16,14 +16,14 @@ PALETTES = {
 
 
 def get_palette(mode: str = DEFAULT_THEME) -> dict[str, str]:
-    """Return a copy so graph renderers can match appearance without changing it."""
+    """Return a copy of the selected palette."""
     if mode not in PALETTES:
         raise ValueError("Unknown appearance mode.")
     return dict(PALETTES[mode])
 
 
 def apply_theme(mode: str = DEFAULT_THEME):
-    """Apply session-selected colours to the workspace, controls and overlay menus."""
+    """Apply the selected interface colours."""
     palette = get_palette(mode)
     variables = ";".join(f"--app-{key.replace('_', '-')}: {value}" for key, value in palette.items())
     st.html("<style>:root {" + variables + ";color-scheme:" + palette["scheme"] + ";}" + """

@@ -1,4 +1,4 @@
-"""Immutable shared contracts. Vertices use 0..n-1; colours use 1..k."""
+"""Shared types. Vertices use 0..n-1; colours use 1..k."""
 from dataclasses import dataclass, field
 from math import isfinite
 from typing import Callable
@@ -8,7 +8,7 @@ MAX_VERTICES = 800
 
 @dataclass(frozen=True)
 class Graph:
-    """Simple undirected graph; isolated vertices are retained by vertex_count."""
+    """An undirected graph, including isolated vertices."""
     vertex_count: int
     edges: tuple[tuple[int, int], ...] = ()
     label_base: int = 1
@@ -16,7 +16,7 @@ class Graph:
     adjacency: tuple[tuple[int, ...], ...] = field(init=False, repr=False)
 
     def __post_init__(self):
-        """Validate, normalize undirected edges and build immutable adjacency."""
+        """Check edges and build neighbour lists."""
         if type(self.vertex_count) is not int or not 1 <= self.vertex_count <= MAX_VERTICES:
             raise ValueError(f"Vertex count must be an integer from 1 to {MAX_VERTICES}.")
         if type(self.label_base) is not int or self.label_base not in (0, 1):
@@ -41,20 +41,20 @@ class Graph:
 
     @property
     def display_labels(self) -> tuple[int, ...]:
-        """Return the labels shown to the user, including isolated vertices."""
+        """Return the displayed vertex numbers."""
         return tuple(range(self.label_base, self.vertex_count + self.label_base))
 
 
 @dataclass(frozen=True)
 class SolverSettings:
-    """Exact-search settings; one time and call budget covers the whole run."""
+    """Limits and goal for backtracking."""
     goal: str = "minimum"
     k: int | None = None
     time_limit_s: float = 30.0
     max_calls: int | None = None
 
     def __post_init__(self):
-        """Reject ambiguous goals, invalid targets and unbounded/invalid budgets."""
+        """Check the goal and search limits."""
         if self.goal not in ("minimum", "fixed_k"):
             raise ValueError("Goal must be minimum or fixed_k.")
         if self.k is not None and (type(self.k) is not int or self.k < 1):
@@ -63,7 +63,8 @@ class SolverSettings:
             raise ValueError("Fixed-colour search requires a colour target.")
         if self.goal == "minimum" and self.k is not None:
             raise ValueError("Minimum search chooses its own colour targets.")
-        if isinstance(self.time_limit_s, bool) or not isinstance(self.time_limit_s, (int, float)) or not isfinite(self.time_limit_s) or self.time_limit_s <= 0:
+        if (type(self.time_limit_s) not in (int, float)
+                or not isfinite(self.time_limit_s) or self.time_limit_s <= 0):
             raise ValueError("Time limit must be positive, finite seconds.")
         if self.max_calls is not None and (type(self.max_calls) is not int or self.max_calls < 1):
             raise ValueError("Call limit must be a positive integer or None.")
@@ -71,7 +72,7 @@ class SolverSettings:
 
 @dataclass(frozen=True)
 class Progress:
-    """Snapshot safe to pass to a GUI; no mutable search arrays are exposed."""
+    """A copy of the current search progress."""
     elapsed_ms: float
     recursive_calls: int
     target_k: int
@@ -84,11 +85,7 @@ class Progress:
 
 @dataclass(frozen=True)
 class SolverResult:
-    """Common result envelope for exact and future evolutionary solvers.
-
-    An absent complete assignment has no conflict count or colour count.
-    Only exact exhaustive evidence may set minimum_proved or infeasible.
-    """
+    """Result fields shared by the solvers. Missing colourings use None, not zero conflicts."""
     algorithm: str
     goal: str
     target_k: int | None

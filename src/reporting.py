@@ -1,4 +1,4 @@
-"""Shared result export and success-rate calculation; no repeated-run controller."""
+"""Export results and summarize completed runs."""
 import csv
 import io
 import json
@@ -8,17 +8,13 @@ from .models import Graph, SolverResult
 
 
 def is_success(result: SolverResult) -> bool:
-    """Success means the requested goal completed, not just a retained incumbent."""
+    """Check whether the requested goal was completed."""
     return (result.valid and result.termination_reason == "solution_found"
             and (result.goal != "minimum" or result.minimum_proved))
 
 
 def summarize_results(results: list[SolverResult]) -> dict:
-    """Summarize supplied runs; runtime statistics use successful runs only.
-
-    The caller owns repeated execution and ensuring comparable settings/instances.
-    Deterministic backtracking repeats measure timing variability, not randomness.
-    """
+    """Summarize runs. Runtime statistics include successful runs only."""
     times = [r.elapsed_ms for r in results if is_success(r)]
     return {
         "runs": len(results), "successes": len(times),
@@ -34,7 +30,7 @@ def summarize_results(results: list[SolverResult]) -> dict:
 
 
 def result_json(graph: Graph, result: SolverResult) -> str:
-    """Export settings, proof status, graph and original display-label assignments."""
+    """Export the graph, settings and result as JSON."""
     assignments = None if result.colouring is None else [
         {"vertex": v, "colour": c} for v, c in zip(graph.display_labels, result.colouring)
     ]
@@ -48,7 +44,7 @@ def result_json(graph: Graph, result: SolverResult) -> str:
 
 
 def result_csv(graph: Graph, result: SolverResult) -> str:
-    """Export one labelled result row with explicit measurement units."""
+    """Export one result row as CSV."""
     row = {"graph": graph.source_name, "vertices": graph.vertex_count,
            "edges": len(graph.edges), "label_base": graph.label_base, **asdict(result)}
     row.pop("colouring")

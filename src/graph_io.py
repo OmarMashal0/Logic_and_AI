@@ -1,4 +1,4 @@
-"""Input boundaries and independent colouring checks, without GUI dependencies."""
+"""Read graphs and check colourings."""
 from dataclasses import dataclass
 from .models import Graph
 
@@ -7,13 +7,13 @@ MAX_INPUT_BYTES = 8 * 1024 * 1024
 
 @dataclass(frozen=True)
 class ParsedGraph:
-    """Validated graph plus the number of reversed/duplicate input edges ignored."""
+    """Parsed graph and number of duplicate edges."""
     graph: Graph
     duplicates_ignored: int = 0
 
 
 def _text(value: str | bytes) -> str:
-    """Bound upload size and accept UTF-8 (including a byte-order mark)."""
+    """Check the size and read UTF-8 text."""
     if not isinstance(value, (str, bytes)):
         raise ValueError("Graph input must be text or UTF-8 bytes.")
     if len(value.encode("utf-8") if isinstance(value, str) else value) > MAX_INPUT_BYTES:
@@ -25,7 +25,7 @@ def _text(value: str | bytes) -> str:
 
 
 def _edge(parts: list[str], n: int, base: int, line: int) -> tuple[int, int]:
-    """Validate an input edge and translate it to canonical internal labels."""
+    """Check one edge and convert its numbers to 0-based indices."""
     if len(parts) != 2:
         raise ValueError(f"Line {line}: enter exactly two integer endpoints.")
     try:
@@ -40,7 +40,7 @@ def _edge(parts: list[str], n: int, base: int, line: int) -> tuple[int, int]:
 
 
 def parse_manual(vertex_count: int, edge_text: str, label_base: int = 1) -> ParsedGraph:
-    """Read two whitespace-separated endpoints per line; retain isolated vertices."""
+    """Read one edge per line. Keep isolated vertices."""
     Graph(vertex_count, label_base=label_base)
     edges = set()
     duplicates = 0
@@ -55,7 +55,7 @@ def parse_manual(vertex_count: int, edge_text: str, label_base: int = 1) -> Pars
 
 
 def parse_dimacs(value: str | bytes, source_name: str = "Uploaded graph") -> ParsedGraph:
-    """Load DIMACS p edge / e records; accept declared unique counts or legacy record counts."""
+    """Read DIMACS text. Headers may count unique edges or edge records."""
     n = declared = None
     edges = set()
     duplicates = records = 0
@@ -90,21 +90,21 @@ def parse_dimacs(value: str | bytes, source_name: str = "Uploaded graph") -> Par
 
 
 def to_dimacs(graph: Graph) -> str:
-    """Export with DIMACS one-based endpoints regardless of displayed labels."""
+    """Write DIMACS text with vertices numbered from 1."""
     lines = [f"p edge {graph.vertex_count} {len(graph.edges)}"]
     lines.extend(f"e {u + 1} {v + 1}" for u, v in graph.edges)
     return "\n".join(lines) + "\n"
 
 
 def count_conflicts(graph: Graph, colouring: tuple[int, ...] | list[int]) -> int:
-    """Count each same-colour edge once; reject incomplete or malformed assignments."""
+    """Count conflicting edges in a complete colouring."""
     if len(colouring) != graph.vertex_count or any(type(c) is not int or c < 1 for c in colouring):
         raise ValueError("A complete colouring requires one positive integer colour per vertex.")
     return sum(colouring[u] == colouring[v] for u, v in graph.edges)
 
 
 def validate_colouring(graph: Graph, colouring, k: int | None = None) -> bool:
-    """Check a solution independently of any solver; return False for invalid data."""
+    """Check all colours and edges without relying on the solver."""
     if not isinstance(colouring, (tuple, list)):
         return False
     if k is not None and (type(k) is not int or k < 1):
