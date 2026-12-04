@@ -46,7 +46,7 @@ class InterfaceTests(unittest.TestCase):
 
     def test_fixed_target_and_benchmark(self):
         app = AppTest.from_file(str(MAIN), default_timeout=15).run()
-        app.radio(key="input_source").set_value("Benchmark").run()
+        app.selectbox(key="input_source").set_value("Benchmark").run()
         app.selectbox(key="benchmark").set_value("myciel3.col").run()
         app.button(key="validate_graph").click().run()
         app.radio(key="goal").set_value("Find a colouring with k colours").run()
@@ -78,3 +78,9 @@ class InterfaceTests(unittest.TestCase):
         app.run()
         self.assertFalse(app.exception)
         self.assertEqual(app.session_state["result"].colours_used, 3)
+
+
+    def test_graph_panel_exists_before_input(self):
+        app = AppTest.from_file(str(MAIN), default_timeout=15).run()
+        self.assertTrue(any(x.value == "Graph view" for x in app.subheader))
+        self.assertTrue(any("The graph will appear here" in x.value for x in app.caption))

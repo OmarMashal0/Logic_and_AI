@@ -38,8 +38,8 @@ def _reset():
 def render_graph_input(disabled: bool = False):
     """Render reusable controls and return the last validated ParsedGraph or None."""
     st.subheader("Enter your graph")
-    source = st.radio("Input source", ("Manual input", "Upload DIMACS file", "Benchmark"),
-                      key="input_source", horizontal=True, disabled=disabled,
+    source = st.selectbox("Input source", ("Manual input", "Upload DIMACS file", "Benchmark"),
+                      key="input_source", disabled=disabled,
                       on_change=_invalidate_graph)
     upload = None
     selected = None
@@ -51,10 +51,10 @@ def render_graph_input(disabled: bool = False):
         base = b.selectbox("Labels start at", (1, 0), key="label_base", disabled=disabled,
                            on_change=_invalidate_graph)
         st.caption(f"Valid vertex labels: {base} to {n + base - 1}.")
-        text = st.text_area("Edges", value="1 2\n2 3\n3 1\n3 4", key="edge_text",
+        text = st.text_area("Edges", height=115, value="1 2\n2 3\n3 1\n3 4", key="edge_text",
                             help="One undirected edge per line, with two integer endpoints separated by spaces. Blank lines are allowed.",
                             disabled=disabled, on_change=_invalidate_graph)
-        st.caption("Isolated vertices are kept. Duplicate edges count once. Self-loops are rejected.")
+
     elif source == "Upload DIMACS file":
         version = st.session_state.get("upload_version", 0)
         upload = st.file_uploader("DIMACS graph (.col)", type=["col"], key=f"upload_{version}",
@@ -86,10 +86,10 @@ def render_graph_input(disabled: bool = False):
         st.success(f"Graph valid: {graph.vertex_count} vertices, {len(graph.edges)} edges, {isolated} isolated vertices.")
         if parsed.duplicates_ignored:
             st.info(f"Ignored {parsed.duplicates_ignored} duplicate/reversed edge records.")
-        with st.expander("Inspect graph"):
+        with st.popover("Inspect graph"):
             st.write("Vertex labels:", ", ".join(map(str, graph.display_labels)))
             st.dataframe([{"From": u + graph.label_base, "To": v + graph.label_base}
-                          for u, v in graph.edges[:200]], hide_index=True)
+                          for u, v in graph.edges[:200]], hide_index=True, height=180)
             if len(graph.edges) > 200:
                 st.caption("Showing the first 200 edges; solving uses every edge.")
             st.download_button("Save graph", to_dimacs(graph), "graph.col", "text/plain")
@@ -98,7 +98,6 @@ def render_graph_input(disabled: bool = False):
 
 def _render_result(graph, result):
     """Display proof status without presenting a retained upper bound as a minimum."""
-    st.subheader("Result")
     if result.valid and not validate_colouring(graph, result.colouring, result.target_k):
         st.error("The returned colouring failed validation. Do not use this result.")
         return
@@ -114,23 +113,38 @@ def _render_result(graph, result):
         st.warning("Search stopped without a complete colouring. This does not prove impossibility.")
     names = {"solution_found": "Solution found", "search_exhausted": "Search exhausted",
              "time_limit": "Time limit", "call_limit": "Call limit", "cancelled": "Cancelled"}
-    st.write("Termination:", names[result.termination_reason])
     a, b, c = st.columns(3)
     a.metric("Colours used", result.colours_used if result.valid else "Unavailable")
     b.metric("Runtime (ms)", f"{result.elapsed_ms:.3f}")
     c.metric("Recursive calls", result.recursive_calls)
-    if result.goal == "minimum":
-        st.caption(f"Proved lower bound: {result.lower_bound}. Feasible upper bound: {result.upper_bound or 'not found'}.")
     summary = summarize_results(st.session_state.get("history", [result]))
-    st.caption(f"Completed goals: {summary['successes']} / {summary['runs']} runs ({summary['success_rate_percent']:.1f}%). History resets when input/settings change. Repeated exact runs measure timing variation.")
-    if result.colouring is not None:
-        st.dataframe([{"Vertex": v, "Colour": c} for v, c in zip(graph.display_labels, result.colouring)], hide_index=True)
-    with st.expander("Search details"):
+    st.caption(f"{names[result.termination_reason]} | Completed goals: {summary['successes']}/{summary['runs']} ({summary['success_rate_percent']:.0f}%).")
+    a, b, c = st.columns(3)
+    with a.popover("Details"):
+        if result.goal == "minimum":
+            st.write("Proved lower bound:", result.lower_bound)
+            st.write("Feasible upper bound:", result.upper_bound)
         st.write({"assignments": result.assignments, "backtracks": result.backtracks,
                   "colour_targets_tested": result.targets_tested, "conflicts": result.conflicts})
-    a, b = st.columns(2)
-    a.download_button("Export JSON", result_json(graph, result), "result.json", "application/json")
-    b.download_button("Export CSV", result_csv(graph, result), "result.csv", "text/csv")
+        st.caption("Run history resets when input/settings change. Repeated exact runs measure timing variation.")
+        if result.colouring is not None:
+            st.dataframe([{"Vertex": v, "Colour": c} for v, c in zip(graph.display_labels, result.colouring)],
+                         hide_index=True, height=200)
+    b.download_button("Export JSON", result_json(graph, result), "result.json", "application/json")
+    c.download_button("Export CSV", result_csv(graph, result), "result.csv", "text/csv")
+
+
+def render_graph_panel(parsed=None, result=None, graph_renderer=None):
+    """Reserve a bounded canvas; Member 4 can supply renderer(graph, result)."""
+    with st.container(height=320, border=True):
+        st.subheader("Graph view")
+        if parsed is None:
+            st.caption("The graph will appear here. Enter and validate a graph to begin.")
+        elif graph_renderer is not None:
+            graph_renderer(parsed.graph, result)
+        else:
+            st.caption(f"{parsed.graph.vertex_count} vertices | {len(parsed.graph.edges)} edges")
+            st.caption("The graph will appear here.")
 
 
 @st.fragment(run_every=0.2)
@@ -160,11 +174,10 @@ def _poll_job():
         st.info("Stopping...")
 
 
-def render_backtracking_page():
+def render_backtracking_page(graph_renderer=None):
     """Standalone Member 1 screen; the main app can integrate its controls later."""
     st.set_page_config(page_title="Graph Colouring Solver", layout="wide")
-    st.title("Graph Colouring Solver")
-    st.caption("Backtracking")
+    st.header("Graph Colouring Solver")
     running = "job" in st.session_state
     with st.sidebar:
         st.header("Search settings")
@@ -181,20 +194,24 @@ def render_backtracking_page():
             calls = st.number_input("Recursive call limit (0 = no call limit)", min_value=0,
                                     value=0, step=1000, key="calls", disabled=running, on_change=_clear_result)
         st.caption("Time limits apply to the whole run. A stopped search may leave the minimum unproved.")
-    parsed = render_graph_input(running)
-    run, reset = st.columns([1, 4])
-    if run.button("Run solver", key="run_solver", type="primary", disabled=running or parsed is None):
-        st.session_state.pop("result", None)
-        st.session_state.pop("run_error", None)
-        settings = SolverSettings(goal, int(k) if k is not None else None, seconds, int(calls) or None)
-        job = SearchJob(parsed.graph, settings)
-        st.session_state["job"] = job
-        job.start()
-        st.rerun()
-    reset.button("Reset graph", key="reset_graph", on_click=_reset, disabled=running)
-    if "job" in st.session_state:
-        _poll_job()
-    if st.session_state.get("run_error"):
-        st.error(st.session_state["run_error"])
-    if "result" in st.session_state:
-        _render_result(st.session_state["result_graph"], st.session_state["result"])
+    controls, workspace = st.columns([1, 1.8], gap="large")
+    with controls:
+        parsed = render_graph_input(running)
+        run, reset = st.columns(2)
+        if run.button("Run solver", key="run_solver", type="primary", disabled=running or parsed is None):
+            st.session_state.pop("result", None)
+            st.session_state.pop("run_error", None)
+            settings = SolverSettings(goal, int(k) if k is not None else None, seconds, int(calls) or None)
+            job = SearchJob(parsed.graph, settings)
+            st.session_state["job"] = job
+            job.start()
+            st.rerun()
+        reset.button("Reset graph", key="reset_graph", on_click=_reset, disabled=running)
+    with workspace:
+        render_graph_panel(parsed, st.session_state.get("result"), graph_renderer)
+        if "job" in st.session_state:
+            _poll_job()
+        if st.session_state.get("run_error"):
+            st.error(st.session_state["run_error"])
+        if "result" in st.session_state:
+            _render_result(st.session_state["result_graph"], st.session_state["result"])

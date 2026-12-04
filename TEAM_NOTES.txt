@@ -99,8 +99,13 @@ arrays use 0 only for partial progress; complete valid arrays use 1..k. Keep the
 original vertex order when returning local-search output. Use count_conflicts
 for scoring and validate_colouring for final checks. Pass the outer deadline and
 cancel check into repair; do not restart the full time budget per repair.
-The current UI displays an assignment table. The final graph drawing, conflict
-highlighting and stable layouts remain yours (gui/graph_view.py is untouched).
+The UI reserves a 320-pixel-high graph panel next to the compact input controls.
+Pass graph_renderer(graph, result) to render_backtracking_page, or call
+render_graph_panel(parsed, result, graph_renderer) from the final layout.
+The renderer receives the validated Graph and current SolverResult (or None).
+Assignment and edge tables open in popovers, so they do not stretch the page.
+The final drawing, conflict highlighting and stable layouts remain yours
+(gui/graph_view.py is untouched).
 
 MEMBER 5
 Use reporting.result_json / result_csv / summarize_results for shared exact-run
