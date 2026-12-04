@@ -137,25 +137,24 @@ def _render_result(graph, result):
 
 
 def render_graph_panel(parsed=None, result=None, graph_renderer=None):
-    """Reserve a bounded canvas; Member 4 can supply renderer(graph, result)."""
+    """Full-panel graph layer with its heading and empty-state text grouped above."""
     with st.container(border=False, key="graph_canvas"):
         st.html('<div class="graph-grid" aria-hidden="true"></div>')
         with st.container(horizontal=True, horizontal_alignment="distribute",
-                          vertical_alignment="center", wrap=False, key="graph_header"):
-            st.subheader("Graph view", anchor=False, width="content")
+                          vertical_alignment="top", wrap=False, key="graph_header"):
+            with st.container(gap="xxsmall", key="graph_heading"):
+                st.subheader("Graph view", anchor=False, width="content")
+                if parsed is None:
+                    st.caption("The graph will appear here. Enter and validate a graph to begin.")
+                elif graph_renderer is None:
+                    st.caption(f"{parsed.graph.vertex_count} vertices | {len(parsed.graph.edges)} edges")
+                    st.caption("The graph will appear here.")
             st.segmented_control("Appearance", ("Light", "Navy", "Dark"),
                                  default=DEFAULT_THEME, required=True, key="appearance",
                                  label_visibility="collapsed", width="content")
         with st.container(border=False, key="graph_drawing"):
             if parsed is not None and graph_renderer is not None:
                 graph_renderer(parsed.graph, result)
-        if graph_renderer is None or parsed is None:
-            with st.container(border=False, key="graph_status"):
-                if parsed is None:
-                    st.caption("The graph will appear here. Enter and validate a graph to begin.")
-                else:
-                    st.caption(f"{parsed.graph.vertex_count} vertices | {len(parsed.graph.edges)} edges")
-                    st.caption("The graph will appear here.")
 
 
 @st.fragment(run_every=0.2)
@@ -213,22 +212,23 @@ def render_backtracking_page(graph_renderer=None):
                     calls = st.number_input("Recursive call limit (0 = no call limit)", min_value=0,
                                             value=0, step=1000, key="calls", disabled=running, on_change=_clear_result)
                     st.caption("Time limits apply to the whole run. A stopped search may leave the minimum unproved.")
-            run, reset = st.columns(2)
-            if run.button("Run solver", key="run_solver", type="primary", disabled=running or parsed is None):
-                st.session_state.pop("result", None)
-                st.session_state.pop("run_error", None)
-                settings = SolverSettings(goal, int(k) if k is not None else None, seconds, int(calls) or None)
-                job = SearchJob(parsed.graph, settings)
-                st.session_state["job"] = job
-                job.start()
-                st.rerun()
-            reset.button("Reset graph", key="reset_graph", on_click=_reset, disabled=running)
+            st.button("Reset graph", key="reset_graph", on_click=_reset, disabled=running)
             if "job" in st.session_state:
                 _poll_job()
             if st.session_state.get("run_error"):
                 st.error(st.session_state["run_error"])
             if "result" in st.session_state:
                 _render_result(st.session_state["result_graph"], st.session_state["result"])
+            with st.container(key="run_action"):
+                if st.button("Run solver", key="run_solver", type="primary", width="stretch",
+                             disabled=running or parsed is None):
+                    st.session_state.pop("result", None)
+                    st.session_state.pop("run_error", None)
+                    settings = SolverSettings(goal, int(k) if k is not None else None, seconds, int(calls) or None)
+                    job = SearchJob(parsed.graph, settings)
+                    st.session_state["job"] = job
+                    job.start()
+                    st.rerun()
         with workspace:
             render_graph_panel(parsed, st.session_state.get("result"), graph_renderer)
     enable_workspace_resize()

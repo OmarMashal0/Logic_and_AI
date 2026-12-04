@@ -166,3 +166,8 @@ and below the graph drawing and header. Its left edge tracks the actual right
 column after dragging or window resizing. graph_drawing is an absolute full-panel layer; graph_header
 and the empty-state caption float above it. A renderer should fit its chart to
 that layer and use a transparent background rather than its own fixed-height box.
+
+Run solver spans the controls width and is pinned to the panel bottom. Controls
+reserve bottom padding so scrolling content cannot disappear behind that action.
+The graph placeholder text is grouped directly under Graph view in the header;
+it no longer uses a separately positioned status overlay.

@@ -15,7 +15,12 @@
     padding: 1rem 1.25rem;
     border: 0; border-radius: 0; background: transparent;
 }
-.st-key-controls_panel { overflow: auto; }
+.st-key-controls_panel { overflow: auto; padding-bottom: 6rem; }
+.st-key-run_action {
+    position: fixed; bottom: 1rem; left: 1.25rem;
+    width: calc(var(--grid-left, calc(45vw + 6.6px)) - 12px - 2.5rem) !important;
+    padding-top: 0.5rem; background-color: var(--app-background); z-index: 5;
+}
 .st-key-controls_panel [data-testid="stAlert"] {
     border: 0; background: transparent; padding: 0;
 }
@@ -47,10 +52,6 @@
 .st-key-graph_drawing {
     position: absolute; inset: 0; width: 100% !important;
     height: 100% !important; overflow: hidden; z-index: 3;
-}
-.st-key-graph_status {
-    position: absolute; top: 5rem; left: 1.25rem; right: 1.25rem;
-    width: auto !important; z-index: 4; pointer-events: none;
 }
 .graph-divider {
     position: absolute; top: 0; bottom: 0; width: 12px;
