@@ -29,7 +29,7 @@ def apply_theme(mode: str = DEFAULT_THEME):
     st.html("<style>:root {" + variables + ";color-scheme:" + palette["scheme"] + ";}" + """
         [data-testid="stApp"], [data-testid="stAppViewContainer"],
         .st-key-split_workspace, .st-key-controls_panel, .st-key-graph_canvas {
-            background: var(--app-background) !important;
+            background-color: var(--app-background) !important;
             color: var(--app-text) !important;
             color-scheme: var(--app-scheme);
         }

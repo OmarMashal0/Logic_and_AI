@@ -19,8 +19,18 @@
 .st-key-controls_panel [data-testid="stAlert"] {
     border: 0; background: transparent; padding: 0;
 }
-.st-key-graph_canvas { overflow: hidden; }
-.st-key-graph_canvas > div { height: 100%; overflow: hidden; }
+.st-key-graph_canvas {
+    overflow: hidden;
+    background-image:
+        linear-gradient(to right, color-mix(in srgb, var(--app-text) 6%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--app-text) 6%, transparent) 1px, transparent 1px);
+    background-size: 28px 28px;
+}
+.st-key-graph_header {
+    min-height: 3rem; flex-shrink: 0;
+    background-color: var(--app-background);
+    position: relative; z-index: 1;
+}
 .graph-divider {
     position: absolute; top: 0; bottom: 0; width: 12px;
     cursor: col-resize; touch-action: none; z-index: 2;

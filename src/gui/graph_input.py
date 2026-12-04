@@ -139,11 +139,12 @@ def _render_result(graph, result):
 def render_graph_panel(parsed=None, result=None, graph_renderer=None):
     """Reserve a bounded canvas; Member 4 can supply renderer(graph, result)."""
     with st.container(border=False, key="graph_canvas"):
-        title, appearance = st.columns([1, 1])
-        title.subheader("Graph view")
-        appearance.segmented_control("Appearance", ("Light", "Navy", "Dark"),
-                                     default=DEFAULT_THEME, required=True, key="appearance",
-                                     label_visibility="collapsed", width="content")
+        with st.container(horizontal=True, horizontal_alignment="distribute",
+                          vertical_alignment="center", wrap=False, key="graph_header"):
+            st.subheader("Graph view", anchor=False, width="content")
+            st.segmented_control("Appearance", ("Light", "Navy", "Dark"),
+                                 default=DEFAULT_THEME, required=True, key="appearance",
+                                 label_visibility="collapsed", width="content")
         if parsed is None:
             st.caption("The graph will appear here. Enter and validate a graph to begin.")
         elif graph_renderer is not None:
@@ -189,6 +190,7 @@ def render_backtracking_page(graph_renderer=None):
     with st.container(key="split_workspace"):
         controls, workspace = st.columns([45, 55], gap="small")
         with controls, st.container(border=False, key="controls_panel", gap="xxsmall"):
+            st.subheader("Graph Colouring Solver", anchor=False)
             inputs, settings_panel = st.columns([1, 1], gap="medium")
             with inputs, st.container(gap="xxsmall"):
                 parsed = render_graph_input(running)

@@ -155,3 +155,8 @@ get_palette from src.gui.theme and use get_palette(st.session_state.get(
 "appearance", "Navy")) for canvas/text colours. Vertex colour categories stay
 independent from these interface colours. Static result/edge tables inherit the
 selected appearance. Custom CSS targets the pinned Streamlit version.
+
+The right canvas has a 28px grid with 1px lines at 6% text-colour opacity.
+Its header uses one non-wrapping horizontal row: Graph view left, mode switch
+right. The project title belongs inside the left panel, not above the workspace.
+Use a transparent graph renderer background to retain the grid beneath it.
