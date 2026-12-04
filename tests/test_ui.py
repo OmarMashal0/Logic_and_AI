@@ -93,3 +93,14 @@ class InterfaceTests(unittest.TestCase):
         self.assertTrue(any(x.label == "Goal" for x in app.selectbox))
         self.assertTrue(any(x.proto.popover.label == "Advanced settings" for x in app.get("popover")))
         self.assertTrue(any(x.value == "Graph view" for x in app.subheader))
+
+
+    def test_navy_default_and_theme_change_keeps_graph(self):
+        app = AppTest.from_file(str(MAIN), default_timeout=15).run()
+        self.assertEqual(app.selectbox(key="appearance").value, "Navy")
+        app.button(key="validate_graph").click().run()
+        graph = app.session_state["parsed_graph"].graph
+        for mode in ("Light", "Dark", "Navy"):
+            app.selectbox(key="appearance").set_value(mode).run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.session_state["parsed_graph"].graph, graph)

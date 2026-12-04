@@ -6,6 +6,7 @@ from ..models import MAX_VERTICES, SolverSettings
 from ..reporting import result_json, result_csv, summarize_results
 from .search_job import SearchJob
 from .layout import apply_workspace_style, enable_workspace_resize
+from .theme import DEFAULT_THEME, PALETTES, apply_theme
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 
@@ -90,8 +91,9 @@ def render_graph_input(disabled: bool = False):
             st.write("Isolated vertices:", isolated)
             st.write("Duplicate/reversed records ignored:", parsed.duplicates_ignored)
             st.write("Vertex labels:", ", ".join(map(str, graph.display_labels)))
-            st.dataframe([{"From": u + graph.label_base, "To": v + graph.label_base}
-                          for u, v in graph.edges[:200]], hide_index=True, height=180)
+            with st.container(height=180, border=False):
+                st.table([{"From": u + graph.label_base, "To": v + graph.label_base}
+                          for u, v in graph.edges[:200]])
             if len(graph.edges) > 200:
                 st.caption("Showing the first 200 edges; solving uses every edge.")
             st.download_button("Save graph", to_dimacs(graph), "graph.col", "text/plain")
@@ -128,8 +130,8 @@ def _render_result(graph, result):
                   "colour_targets_tested": result.targets_tested, "conflicts": result.conflicts})
         st.caption("Run history resets when input/settings change. Repeated exact runs measure timing variation.")
         if result.colouring is not None:
-            st.dataframe([{"Vertex": v, "Colour": c} for v, c in zip(graph.display_labels, result.colouring)],
-                         hide_index=True, height=200)
+            with st.container(height=200, border=False):
+                st.table([{"Vertex": v, "Colour": c} for v, c in zip(graph.display_labels, result.colouring)])
     b.download_button("Export JSON", result_json(graph, result), "result.json", "application/json")
     c.download_button("Export CSV", result_csv(graph, result), "result.csv", "text/csv")
 
@@ -137,7 +139,10 @@ def _render_result(graph, result):
 def render_graph_panel(parsed=None, result=None, graph_renderer=None):
     """Reserve a bounded canvas; Member 4 can supply renderer(graph, result)."""
     with st.container(border=False, key="graph_canvas"):
-        st.subheader("Graph view")
+        title, appearance = st.columns([3, 1])
+        title.subheader("Graph view")
+        appearance.selectbox("Appearance", tuple(PALETTES), key="appearance",
+                             label_visibility="collapsed", help="Navy, light or dark appearance.")
         if parsed is None:
             st.caption("The graph will appear here. Enter and validate a graph to begin.")
         elif graph_renderer is not None:
@@ -178,6 +183,7 @@ def render_backtracking_page(graph_renderer=None):
     """Compact 45/55 workbench; all controls left, graph alone on the right."""
     st.set_page_config(page_title="Graph Colouring Solver", layout="wide")
     apply_workspace_style()
+    apply_theme(st.session_state.get("appearance", DEFAULT_THEME))
     running = "job" in st.session_state
     with st.container(key="split_workspace"):
         controls, workspace = st.columns([45, 55], gap="small")

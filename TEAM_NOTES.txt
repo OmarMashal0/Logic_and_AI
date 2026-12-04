@@ -145,3 +145,13 @@ Search complexity: fixed k has O(k^n * (n+m)) conservative time including scans
 and snapshot copies; storage O(n+m) plus O(n) recursion/assignment state.
 Minimum mode additionally tries targets from 1 through the successful target.
 Measured performance depends on vertex order, graph structure and limits.
+
+APPEARANCE
+
+The top-right Appearance control offers Navy (default), Light and Dark.
+Selection is session-local and does not reset graph input or solver results.
+Navy uses #2F3A55 background / #3D4962 surfaces. Graph renderers should import
+get_palette from src.gui.theme and use get_palette(st.session_state.get(
+"appearance", "Navy")) for canvas/text colours. Vertex colour categories stay
+independent from these interface colours. Static result/edge tables inherit the
+selected appearance. Custom CSS targets the pinned Streamlit version.
