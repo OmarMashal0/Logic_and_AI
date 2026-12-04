@@ -77,6 +77,9 @@ class Progress:
     target_k: int
     assigned_vertices: int
     colouring: tuple[int, ...]
+    algorithm: str = "backtracking"
+    generations_completed: int = 0
+    best_conflicts: int | None = None
 
 
 @dataclass(frozen=True)
@@ -105,6 +108,9 @@ class SolverResult:
     targets_tested: tuple[int, ...] = ()
     time_limit_s: float = 30.0
     max_calls: int | None = None
+    generations_completed: int = 0
+    seed: int | None = None
+    parameters: tuple[tuple[str, int | float | str], ...] = ()
 
 
 ProgressCallback = Callable[[Progress], None]

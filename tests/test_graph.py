@@ -23,3 +23,19 @@ class GraphTests(unittest.TestCase):
                        {"time_limit_s": float("nan")}, {"k": True}, {"max_calls": -1}]:
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
                 models.SolverSettings(**kwargs)
+
+
+class EvolutionContractTests(unittest.TestCase):
+    def test_shared_progress_can_carry_generation_metrics(self):
+        self.assertIn("generations_completed", models.Progress.__dataclass_fields__, "Generation metrics are missing")
+        progress = models.Progress(1.0, 0, 4, 3, (1, 2, 3), algorithm="ga", generations_completed=2, best_conflicts=1)
+        self.assertEqual(progress.generations_completed, 2)
+        self.assertEqual(progress.best_conflicts, 1)
+
+    def test_shared_result_accepts_evolution_metadata(self):
+        self.assertIn("seed", models.SolverResult.__dataclass_fields__, "Seed metadata is missing")
+        result = models.SolverResult("ga", "fixed_k", 3, (1, 2), True, 2, 0, 1.0,
+                                    0, 0, 0, "solution_found", generations_completed=5,
+                                    seed=42, parameters=(("population_size", 100),))
+        self.assertEqual(result.seed, 42)
+        self.assertEqual(result.parameters, (("population_size", 100),))
