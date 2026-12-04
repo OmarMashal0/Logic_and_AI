@@ -156,12 +156,13 @@ get_palette from src.gui.theme and use get_palette(st.session_state.get(
 independent from these interface colours. Static result/edge tables inherit the
 selected appearance. Custom CSS targets the pinned Streamlit version.
 
-The right canvas has a 28px grid with 1px lines at 6% text-colour opacity.
+The right canvas has a 28px grid with 1px lines at 22% border-colour opacity.
 Its header uses one non-wrapping horizontal row: Graph view left, mode switch
 right. The project title belongs inside the left panel, not above the workspace.
 Use a transparent graph renderer background to retain the grid beneath it.
 
-The grid is painted on the full right-hand column, not on the content-sized
-Streamlit block. graph_drawing is an absolute full-panel layer; graph_header
+The grid is an explicit fixed full-panel layer, above opaque layout wrappers
+and below the graph drawing and header. Its left edge tracks the actual right
+column after dragging or window resizing. graph_drawing is an absolute full-panel layer; graph_header
 and the empty-state caption float above it. A renderer should fit its chart to
 that layer and use a transparent background rather than its own fixed-height box.

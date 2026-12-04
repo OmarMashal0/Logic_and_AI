@@ -139,6 +139,7 @@ def _render_result(graph, result):
 def render_graph_panel(parsed=None, result=None, graph_renderer=None):
     """Reserve a bounded canvas; Member 4 can supply renderer(graph, result)."""
     with st.container(border=False, key="graph_canvas"):
+        st.html('<div class="graph-grid" aria-hidden="true"></div>')
         with st.container(horizontal=True, horizontal_alignment="distribute",
                           vertical_alignment="center", wrap=False, key="graph_header"):
             st.subheader("Graph view", anchor=False, width="content")

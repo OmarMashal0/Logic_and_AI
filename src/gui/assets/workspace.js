@@ -36,6 +36,7 @@
       panel.style.minWidth = '0';
       panel.style.maxWidth = 'none';
     });
+    root.style.setProperty('--grid-left', `${panels[1].getBoundingClientRect().left}px`);
     divider.style.left = `calc((100% - 12px) * ${ratio})`;
     divider.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
     if (persist) {
@@ -68,6 +69,7 @@
     apply(event.key === 'Home' ? 0.45 : ratio + (event.key === 'ArrowLeft' ? -0.02 : 0.02), true);
   });
   divider.addEventListener('dblclick', () => apply(0.45, true));
+  window.addEventListener('resize', () => apply(ratio));
   apply(ratio);
 })();
 </script>

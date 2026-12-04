@@ -105,3 +105,9 @@ class InterfaceTests(unittest.TestCase):
             app.get("button_group")[0].set_value(mode).run()
             self.assertFalse(app.exception)
             self.assertEqual(app.session_state["parsed_graph"].graph, graph)
+
+
+    def test_grid_layer_and_edge_help_are_present(self):
+        app = AppTest.from_file(str(MAIN), default_timeout=15).run()
+        self.assertTrue(any('class="graph-grid"' in x.proto.body for x in app.get("html")))
+        self.assertIn("One undirected edge per line", app.text_area[0].proto.help)

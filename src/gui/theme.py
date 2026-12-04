@@ -93,6 +93,18 @@ def apply_theme(mode: str = DEFAULT_THEME):
             border-color: var(--app-accent) !important;
         }
         input::placeholder, textarea::placeholder { color: var(--app-muted) !important; }
+        /* Help icons are not filled action buttons. Keep their native geometry. */
+        [data-testid="stTooltipIcon"], [data-testid="stTooltipIcon"] button,
+        [data-testid="stTooltipIcon"] svg {
+            background: transparent !important;
+            color: var(--app-text) !important;
+            border: 0 !important; box-shadow: none !important; opacity: 1 !important;
+        }
+        [data-testid="stTooltipIcon"] svg { fill: currentColor; }
+        [data-testid="stTooltipContent"] {
+            background: var(--app-surface) !important;
+            color: var(--app-text) !important;
+        }
         [data-testid="stTable"] { color: var(--app-text); }
         [data-testid="stTable"] td, [data-testid="stTable"] th {
             color: var(--app-text); border-color: var(--app-border);

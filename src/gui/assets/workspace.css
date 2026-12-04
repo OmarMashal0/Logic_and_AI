@@ -23,9 +23,14 @@
     position: relative;
     height: 100dvh !important;
     overflow: hidden;
+}
+.graph-grid {
+    position: fixed; top: 0; bottom: 0; right: 0;
+    left: var(--grid-left, calc(45vw + 6.6px));
+    z-index: 2; pointer-events: none;
     background-image:
-        linear-gradient(to right, color-mix(in srgb, var(--app-text) 6%, transparent) 1px, transparent 1px),
-        linear-gradient(to bottom, color-mix(in srgb, var(--app-text) 6%, transparent) 1px, transparent 1px);
+        linear-gradient(to right, color-mix(in srgb, var(--app-border) 22%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--app-border) 22%, transparent) 1px, transparent 1px);
     background-size: 28px 28px;
 }
 .st-key-graph_canvas {
@@ -36,16 +41,16 @@
 }
 .st-key-graph_header {
     position: absolute; top: 1rem; left: 1.25rem; right: 1.25rem;
-    width: auto !important; min-height: 3rem; z-index: 3;
+    width: auto !important; min-height: 3rem; z-index: 4;
     background: transparent;
 }
 .st-key-graph_drawing {
     position: absolute; inset: 0; width: 100% !important;
-    height: 100% !important; overflow: hidden; z-index: 1;
+    height: 100% !important; overflow: hidden; z-index: 3;
 }
 .st-key-graph_status {
     position: absolute; top: 5rem; left: 1.25rem; right: 1.25rem;
-    width: auto !important; z-index: 2; pointer-events: none;
+    width: auto !important; z-index: 4; pointer-events: none;
 }
 .graph-divider {
     position: absolute; top: 0; bottom: 0; width: 12px;

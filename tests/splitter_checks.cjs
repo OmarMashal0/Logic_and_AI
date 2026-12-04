@@ -17,6 +17,7 @@ function element() {
 const row = element();
 row.children = [element(), element()];
 row.children.forEach(c => c.dataset.testid = 'stColumn');
+row.children[1].getBoundingClientRect = () => ({ left: 456 });
 row.querySelector = () => null;
 row.getBoundingClientRect = () => ({ left: 0, width: 1012 });
 const root = element();
@@ -33,6 +34,7 @@ const source = fs.readFileSync(path.join(__dirname, '../src/gui/assets/workspace
 vm.runInNewContext(source, context);
 const divider = row.children[2];
 assert.equal(row.style.height, '100%');
+assert.equal(root.style['--grid-left'], '456px');
 assert.equal(row.children[0].style.height, '100%');
 assert.equal(row.children[1].style.height, '100%');
 assert.equal(divider.attributes['aria-valuenow'], '45');
