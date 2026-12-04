@@ -148,9 +148,9 @@ Measured performance depends on vertex order, graph structure and limits.
 
 APPEARANCE
 
-The top-right Appearance control offers Navy (default), Light and Dark.
+The top-right segmented Appearance switch offers Light, Navy (default) and Dark.
 Selection is session-local and does not reset graph input or solver results.
-Navy uses #2F3A55 background / #3D4962 surfaces. Graph renderers should import
+Navy uses #202A3B background / #2B374B surfaces. Graph renderers should import
 get_palette from src.gui.theme and use get_palette(st.session_state.get(
 "appearance", "Navy")) for canvas/text colours. Vertex colour categories stay
 independent from these interface colours. Static result/edge tables inherit the

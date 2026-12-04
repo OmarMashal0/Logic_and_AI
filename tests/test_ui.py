@@ -97,10 +97,10 @@ class InterfaceTests(unittest.TestCase):
 
     def test_navy_default_and_theme_change_keeps_graph(self):
         app = AppTest.from_file(str(MAIN), default_timeout=15).run()
-        self.assertEqual(app.selectbox(key="appearance").value, "Navy")
+        self.assertEqual(app.get("button_group")[0].value, "Navy")
         app.button(key="validate_graph").click().run()
         graph = app.session_state["parsed_graph"].graph
         for mode in ("Light", "Dark", "Navy"):
-            app.selectbox(key="appearance").set_value(mode).run()
+            app.get("button_group")[0].set_value(mode).run()
             self.assertFalse(app.exception)
             self.assertEqual(app.session_state["parsed_graph"].graph, graph)

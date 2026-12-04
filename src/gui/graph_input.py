@@ -6,7 +6,7 @@ from ..models import MAX_VERTICES, SolverSettings
 from ..reporting import result_json, result_csv, summarize_results
 from .search_job import SearchJob
 from .layout import apply_workspace_style, enable_workspace_resize
-from .theme import DEFAULT_THEME, PALETTES, apply_theme
+from .theme import DEFAULT_THEME, apply_theme
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 
@@ -139,10 +139,11 @@ def _render_result(graph, result):
 def render_graph_panel(parsed=None, result=None, graph_renderer=None):
     """Reserve a bounded canvas; Member 4 can supply renderer(graph, result)."""
     with st.container(border=False, key="graph_canvas"):
-        title, appearance = st.columns([3, 1])
+        title, appearance = st.columns([1, 1])
         title.subheader("Graph view")
-        appearance.selectbox("Appearance", tuple(PALETTES), key="appearance",
-                             label_visibility="collapsed", help="Navy, light or dark appearance.")
+        appearance.segmented_control("Appearance", ("Light", "Navy", "Dark"),
+                                     default=DEFAULT_THEME, required=True, key="appearance",
+                                     label_visibility="collapsed", width="content")
         if parsed is None:
             st.caption("The graph will appear here. Enter and validate a graph to begin.")
         elif graph_renderer is not None:

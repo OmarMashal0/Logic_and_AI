@@ -3,9 +3,9 @@ import streamlit as st
 
 DEFAULT_THEME = "Navy"
 PALETTES = {
-    "Navy": {"background": "#2F3A55", "surface": "#3D4962", "text": "#F1F3F7",
-             "muted": "#C5CEDD", "border": "#71809A", "accent": "#ADC5F0",
-             "on_accent": "#26324A", "scheme": "dark"},
+    "Navy": {"background": "#202A3B", "surface": "#2B374B", "text": "#E5EBF5",
+             "muted": "#AFBCD0", "border": "#657893", "accent": "#94B5E5",
+             "on_accent": "#17253B", "scheme": "dark"},
     "Light": {"background": "#F5F6F3", "surface": "#E7E2DE", "text": "#2F3A55",
               "muted": "#5C6575", "border": "#9DA6B4", "accent": "#2F3A55",
               "on_accent": "#F5F6F3", "scheme": "light"},
@@ -53,22 +53,46 @@ def apply_theme(mode: str = DEFAULT_THEME):
         [role="option"] *, [data-testid="stNumberInputContainer"] button {
             color: var(--app-text) !important;
         }
-        [data-testid="stButton"] button, [data-testid="stDownloadButton"] button,
-        [data-testid="stPopover"] button {
-            background: var(--app-surface);
-            color: var(--app-text);
-            border-color: var(--app-border);
+        .st-key-split_workspace button,
+        [data-testid="stPopoverBody"] button,
+        [data-baseweb="popover"] button {
+            background-color: var(--app-surface) !important;
+            color: var(--app-text) !important;
+            border-color: var(--app-border) !important;
+            box-shadow: none !important;
         }
-        [data-testid="stButton"] button[kind="primary"] {
-            background: var(--app-accent); color: var(--app-on-accent);
+        .st-key-split_workspace button :is(p, span, svg, [data-testid="stMarkdownContainer"]),
+        [data-testid="stPopoverBody"] button :is(p, span, svg, [data-testid="stMarkdownContainer"]) {
+            color: inherit !important;
         }
-        [data-testid="stButton"] button[kind="primary"] p {
+        .st-key-split_workspace button:enabled:hover,
+        [data-testid="stPopoverBody"] button:enabled:hover {
+            border-color: var(--app-accent) !important;
+            filter: brightness(1.08);
+        }
+        .st-key-split_workspace button[kind="primary"],
+        .st-key-appearance button[data-selected],
+        .st-key-appearance button[aria-pressed="true"],
+        .st-key-appearance button[kind="segmented_controlActive"] {
+            background-color: var(--app-accent) !important;
             color: var(--app-on-accent) !important;
+            border-color: var(--app-accent) !important;
         }
-        button:disabled { opacity: 0.5; }
+        .st-key-split_workspace button:disabled,
+        [data-testid="stPopoverBody"] button:disabled {
+            background-color: var(--app-surface) !important;
+            color: var(--app-muted) !important;
+            border-color: var(--app-border) !important;
+            opacity: 0.55;
+        }
         button:focus-visible, input:focus-visible, textarea:focus-visible {
-            outline: 2px solid var(--app-accent); outline-offset: 2px;
+            outline: 2px solid var(--app-accent) !important; outline-offset: 2px;
         }
+        [data-baseweb="select"] > div:focus-within,
+        [data-testid="stNumberInputContainer"]:focus-within {
+            border-color: var(--app-accent) !important;
+        }
+        input::placeholder, textarea::placeholder { color: var(--app-muted) !important; }
         [data-testid="stTable"] { color: var(--app-text); }
         [data-testid="stTable"] td, [data-testid="stTable"] th {
             color: var(--app-text); border-color: var(--app-border);
