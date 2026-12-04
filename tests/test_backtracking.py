@@ -81,3 +81,39 @@ class LimitTests(unittest.TestCase):
         self.assertIsInstance(snapshots[0].colouring, tuple)
         self.assertEqual(snapshots[-1].colouring, result.colouring)
         self.assertEqual(snapshots[-1].recursive_calls, result.recursive_calls)
+
+
+class InterruptionTests(unittest.TestCase):
+    def test_cutoff_keeps_valid_upper_bound(self):
+        result = backtracking.solve(TRIANGLE, SolverSettings(max_calls=1))
+        self.assertTrue(validate_colouring(TRIANGLE, result.colouring))
+        self.assertFalse(result.minimum_proved)
+        self.assertFalse(result.infeasible)
+        self.assertEqual(result.termination_reason, "call_limit")
+
+    def test_deadline_on_large_graph(self):
+        import time
+        graph = Graph(35, tuple(itertools.combinations(range(35), 2)))
+        started = time.monotonic()
+        result = backtracking.solve(graph, SolverSettings(time_limit_s=0.001))
+        self.assertLess(time.monotonic() - started, 0.5)
+        if result.termination_reason == "time_limit":
+            self.assertFalse(result.minimum_proved)
+            self.assertFalse(result.infeasible)
+
+    def test_cancel_during_search(self):
+        calls = []
+        def on_progress(progress):
+            calls.append(progress)
+        result = backtracking.solve(TRIANGLE, SolverSettings(), on_progress, lambda: bool(calls))
+        self.assertEqual(result.termination_reason, "cancelled")
+        self.assertFalse(result.minimum_proved)
+        self.assertTrue(result.valid)
+
+    def test_long_assignment_and_unchanged_inputs(self):
+        graph = Graph(800)
+        original = graph.edges, graph.adjacency
+        result = backtracking.solve(graph, SolverSettings(goal="fixed_k", k=1))
+        self.assertTrue(result.valid)
+        self.assertEqual(result.colours_used, 1)
+        self.assertEqual((graph.edges, graph.adjacency), original)

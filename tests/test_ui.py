@@ -25,3 +25,36 @@ class InterfaceTests(unittest.TestCase):
         app.button(key="validate_graph").click().run()
         self.assertFalse(app.exception)
         self.assertTrue(any("valid vertex labels" in x.value for x in app.error))
+
+
+    def test_solve_reset_and_stale_result(self):
+        app = AppTest.from_file(str(MAIN), default_timeout=15).run()
+        app.button(key="validate_graph").click().run()
+        app.button(key="run_solver").click().run()
+        if "job" in app.session_state:
+            app.session_state["job"].done.wait(3)
+            app.run()
+        self.assertFalse(app.exception)
+        self.assertTrue(any("Minimum proved: 3" in x.value for x in app.success))
+        self.assertEqual(app.session_state["result"].colours_used, 3)
+        app.text_area[0].set_value("1 2").run()
+        self.assertNotIn("result", app.session_state)
+        self.assertNotIn("parsed_graph", app.session_state)
+        app.button(key="reset_graph").click().run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.text_area[0].value, "")
+
+    def test_fixed_target_and_benchmark(self):
+        app = AppTest.from_file(str(MAIN), default_timeout=15).run()
+        app.radio(key="input_source").set_value("Benchmark").run()
+        app.selectbox(key="benchmark").set_value("myciel3.col").run()
+        app.button(key="validate_graph").click().run()
+        app.radio(key="goal").set_value("Find a colouring with k colours").run()
+        app.number_input(key="target_k").set_value(3).run()
+        app.button(key="run_solver").click().run()
+        if "job" in app.session_state:
+            app.session_state["job"].done.wait(3)
+            app.run()
+        self.assertFalse(app.exception)
+        self.assertTrue(app.session_state["result"].infeasible)
+        self.assertTrue(any("cannot be coloured" in x.value for x in app.warning))
