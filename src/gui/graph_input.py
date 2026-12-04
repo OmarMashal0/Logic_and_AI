@@ -139,8 +139,10 @@ def _poll_job():
     job = st.session_state.get("job")
     if job is None:
         return
-    progress, result, error = job.snapshot()
     if job.done.is_set():
+        # Completion is published after the result under the worker lock.
+        # Read the final snapshot only after observing completion.
+        progress, result, error = job.snapshot()
         st.session_state.pop("job", None)
         if error is not None:
             st.session_state["run_error"] = error
@@ -149,6 +151,7 @@ def _poll_job():
             st.session_state["result_graph"] = job.graph
             st.session_state.setdefault("history", []).append(result)
         st.rerun()
+    progress, _, _ = job.snapshot()
     st.info("Searching. You can stop the run at any time.")
     if progress:
         st.write(f"Testing {progress.target_k} colours; {progress.recursive_calls:,} recursive calls; {progress.elapsed_ms / 1000:.2f} seconds.")

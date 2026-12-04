@@ -58,3 +58,23 @@ class InterfaceTests(unittest.TestCase):
         self.assertFalse(app.exception)
         self.assertTrue(app.session_state["result"].infeasible)
         self.assertTrue(any("cannot be coloured" in x.value for x in app.warning))
+
+
+    def test_completion_publishes_result_before_render(self):
+        from types import SimpleNamespace
+        from src.backtracking import solve
+        from src.models import Graph, SolverSettings
+        graph = Graph(3, ((0, 1), (1, 2), (0, 2)))
+        result = solve(graph, SolverSettings())
+        published = []
+        def completed():
+            published.append(True)
+            return True
+        # Reproduce publication between an earlier snapshot and the done check.
+        job = SimpleNamespace(graph=graph, done=SimpleNamespace(is_set=completed),
+                              snapshot=lambda: (None, result if published else None, None))
+        app = AppTest.from_file(str(MAIN), default_timeout=15).run()
+        app.session_state["job"] = job
+        app.run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.session_state["result"].colours_used, 3)
