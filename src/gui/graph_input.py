@@ -136,7 +136,7 @@ def _render_result(graph, result):
 
 def render_graph_panel(parsed=None, result=None, graph_renderer=None):
     """Reserve a bounded canvas; Member 4 can supply renderer(graph, result)."""
-    with st.container(height=320, border=True):
+    with st.container(border=True, key="graph_canvas"):
         st.subheader("Graph view")
         if parsed is None:
             st.caption("The graph will appear here. Enter and validate a graph to begin.")
@@ -175,12 +175,32 @@ def _poll_job():
 
 
 def render_backtracking_page(graph_renderer=None):
-    """Standalone Member 1 screen; the main app can integrate its controls later."""
-    st.set_page_config(page_title="Graph Colouring Solver", layout="wide")
+    """One native resizable controls sidebar and a non-scrolling graph workspace."""
+    st.set_page_config(page_title="Graph Colouring Solver", layout="wide",
+                       initial_sidebar_state="expanded")
+    # Native Streamlit handles dragging the sidebar divider. The stable keyed
+    # canvas needs viewport sizing because a fixed pixel height would overflow
+    # smaller windows. No widget styles or resize scripts are overridden.
+    st.html("""<style>
+        [data-testid="stMain"] { overflow: hidden; }
+        [data-testid="stMainBlockContainer"] {
+            padding-top: 3.5rem; padding-bottom: 1rem;
+        }
+        .st-key-graph_canvas {
+            height: calc(100dvh - 10rem);
+            max-height: calc(100dvh - 10rem);
+            box-sizing: border-box;
+            overflow: hidden;
+        }
+        .st-key-graph_canvas > div { height: 100%; overflow: hidden; }
+    </style>""")
     st.header("Graph Colouring Solver")
     running = "job" in st.session_state
     with st.sidebar:
-        st.header("Search settings")
+        st.caption("Drag the right edge of this panel to resize it.")
+        parsed = render_graph_input(running)
+        st.divider()
+        st.subheader("Search settings")
         goal_label = st.radio("Goal", ("Find minimum colours", "Find a colouring with k colours"),
                               key="goal", disabled=running, on_change=_clear_result)
         goal = "minimum" if goal_label == "Find minimum colours" else "fixed_k"
@@ -193,10 +213,7 @@ def render_backtracking_page(graph_renderer=None):
         with st.expander("Advanced settings"):
             calls = st.number_input("Recursive call limit (0 = no call limit)", min_value=0,
                                     value=0, step=1000, key="calls", disabled=running, on_change=_clear_result)
-        st.caption("Time limits apply to the whole run. A stopped search may leave the minimum unproved.")
-    controls, workspace = st.columns([1, 1.8], gap="large")
-    with controls:
-        parsed = render_graph_input(running)
+            st.caption("Time limits apply to the whole run. A stopped search may leave the minimum unproved.")
         run, reset = st.columns(2)
         if run.button("Run solver", key="run_solver", type="primary", disabled=running or parsed is None):
             st.session_state.pop("result", None)
@@ -207,11 +224,12 @@ def render_backtracking_page(graph_renderer=None):
             job.start()
             st.rerun()
         reset.button("Reset graph", key="reset_graph", on_click=_reset, disabled=running)
-    with workspace:
-        render_graph_panel(parsed, st.session_state.get("result"), graph_renderer)
         if "job" in st.session_state:
             _poll_job()
         if st.session_state.get("run_error"):
             st.error(st.session_state["run_error"])
         if "result" in st.session_state:
+            st.divider()
+            st.subheader("Result")
             _render_result(st.session_state["result_graph"], st.session_state["result"])
+    render_graph_panel(parsed, st.session_state.get("result"), graph_renderer)

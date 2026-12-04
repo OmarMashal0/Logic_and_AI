@@ -99,7 +99,9 @@ arrays use 0 only for partial progress; complete valid arrays use 1..k. Keep the
 original vertex order when returning local-search output. Use count_conflicts
 for scoring and validate_colouring for final checks. Pass the outer deadline and
 cancel check into repair; do not restart the full time budget per repair.
-The UI reserves a 320-pixel-high graph panel next to the compact input controls.
+The UI keeps all input/search controls and result details in one native resizable
+sidebar. Drag its right border to redistribute width. Only the controls sidebar
+scrolls; the graph canvas on the right is sized to the viewport and does not scroll.
 Pass graph_renderer(graph, result) to render_backtracking_page, or call
 render_graph_panel(parsed, result, graph_renderer) from the final layout.
 The renderer receives the validated Graph and current SolverResult (or None).

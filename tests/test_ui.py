@@ -84,3 +84,13 @@ class InterfaceTests(unittest.TestCase):
         app = AppTest.from_file(str(MAIN), default_timeout=15).run()
         self.assertTrue(any(x.value == "Graph view" for x in app.subheader))
         self.assertTrue(any("The graph will appear here" in x.value for x in app.caption))
+
+
+    def test_all_inputs_are_in_one_sidebar(self):
+        app = AppTest.from_file(str(MAIN), default_timeout=15).run()
+        self.assertTrue(any(x.label == "Vertex count" for x in app.sidebar.number_input))
+        self.assertTrue(any(x.label == "Goal" for x in app.sidebar.radio))
+        self.assertTrue(any(x.label == "Run solver" for x in app.sidebar.button))
+        self.assertFalse(app.main.number_input)
+        self.assertFalse(app.main.radio)
+        self.assertFalse(app.main.text_area)
