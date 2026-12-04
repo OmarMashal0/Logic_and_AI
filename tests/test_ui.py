@@ -46,10 +46,10 @@ class InterfaceTests(unittest.TestCase):
 
     def test_fixed_target_and_benchmark(self):
         app = AppTest.from_file(str(MAIN), default_timeout=15).run()
-        app.selectbox(key="input_source").set_value("Benchmark").run()
+        app.radio(key="input_source").set_value("Benchmark").run()
         app.selectbox(key="benchmark").set_value("myciel3.col").run()
         app.button(key="validate_graph").click().run()
-        app.selectbox(key="goal").set_value("Find a colouring with k colours").run()
+        app.radio(key="goal").set_value("Find a colouring with k colours").run()
         app.number_input(key="target_k").set_value(3).run()
         app.button(key="run_solver").click().run()
         if "job" in app.session_state:
@@ -91,8 +91,9 @@ class InterfaceTests(unittest.TestCase):
         app = AppTest.from_file(str(MAIN), default_timeout=15).run()
         self.assertFalse(app.sidebar.number_input)
         self.assertTrue(any(x.label == "Vertex count" for x in app.number_input))
-        self.assertTrue(any(x.label == "Goal" for x in app.selectbox))
-        self.assertTrue(any(x.proto.popover.label == "Advanced settings" for x in app.get("popover")))
+        self.assertTrue(any(x.label == "Goal" for x in app.radio))
+        self.assertFalse(app.get("popover"))
+        self.assertTrue(any(x.label.startswith("Recursive call limit") for x in app.number_input))
         self.assertTrue(any(x.value == "Graph view" for x in app.subheader))
 
 
@@ -110,4 +111,4 @@ class InterfaceTests(unittest.TestCase):
     def test_grid_layer_and_edge_help_are_present(self):
         app = AppTest.from_file(str(MAIN), default_timeout=15).run()
         self.assertTrue(any('class="graph-grid"' in x.proto.body for x in app.get("html")))
-        self.assertIn("One undirected edge per line", app.text_area[0].proto.help)
+        self.assertTrue(any("One undirected edge per line" in x.value for x in app.caption))

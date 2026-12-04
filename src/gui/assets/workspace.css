@@ -49,6 +49,13 @@
     width: auto !important; min-height: 3rem; z-index: 4;
     background: transparent;
 }
+.st-key-graph_heading {
+    max-width: calc(100% - 15rem);
+}
+.st-key-appearance {
+    position: fixed; top: 1rem; right: 1.25rem;
+    width: max-content !important; z-index: 6;
+}
 .st-key-graph_drawing {
     position: absolute; inset: 0; width: 100% !important;
     height: 100% !important; overflow: hidden; z-index: 3;

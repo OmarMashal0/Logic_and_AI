@@ -40,8 +40,9 @@ def _reset():
 def render_graph_input(disabled: bool = False):
     """Render reusable controls and return the last validated ParsedGraph or None."""
     st.subheader("Enter your graph")
-    source = st.selectbox("Input source", ("Manual input", "Upload DIMACS file", "Benchmark"),
-                      key="input_source", disabled=disabled,
+    source = st.radio("Input source", ("Manual input", "Upload DIMACS file", "Benchmark"),
+                      format_func={"Manual input": "Manual", "Upload DIMACS file": "Upload", "Benchmark": "Dataset"}.get,
+                      horizontal=True, key="input_source", disabled=disabled,
                       on_change=_invalidate_graph)
     upload = None
     selected = None
@@ -50,12 +51,12 @@ def render_graph_input(disabled: bool = False):
         n = a.number_input("Vertex count", min_value=1, max_value=MAX_VERTICES,
                            value=4, step=1, key="vertex_count", disabled=disabled,
                            on_change=_invalidate_graph)
-        base = b.selectbox("Labels start at", (1, 0), key="label_base", disabled=disabled,
+        base = b.radio("Labels start at", (1, 0), horizontal=True, key="label_base", disabled=disabled,
                            on_change=_invalidate_graph)
         st.caption(f"Valid vertex labels: {base} to {n + base - 1}.")
         text = st.text_area("Edges", height=90, value="1 2\n2 3\n3 1\n3 4", key="edge_text",
-                            help="One undirected edge per line, with two integer endpoints separated by spaces. Blank lines are allowed.",
                             disabled=disabled, on_change=_invalidate_graph)
+        st.caption("One undirected edge per line, e.g. 1 2. Blank lines are allowed.")
 
     elif source == "Upload DIMACS file":
         version = st.session_state.get("upload_version", 0)
@@ -65,8 +66,7 @@ def render_graph_input(disabled: bool = False):
     else:
         selected = st.selectbox("Graph", sorted(p.name for p in DATA.glob("*.col")),
                                 key="benchmark", disabled=disabled, on_change=_invalidate_graph)
-    validation, inspection = st.columns(2)
-    if validation.button("Validate graph", key="validate_graph", disabled=disabled):
+    if st.button("Validate graph", key="validate_graph", disabled=disabled):
         _invalidate_graph()
         try:
             if source == "Manual input":
@@ -87,7 +87,7 @@ def render_graph_input(disabled: bool = False):
         graph = parsed.graph
         isolated = sum(not neighbours for neighbours in graph.adjacency)
         st.success(f"Graph valid: {graph.vertex_count} vertices, {len(graph.edges)} edges.")
-        with inspection.popover("Inspect graph"):
+        with st.expander("Graph details"):
             st.write("Isolated vertices:", isolated)
             st.write("Duplicate/reversed records ignored:", parsed.duplicates_ignored)
             st.write("Vertex labels:", ", ".join(map(str, graph.display_labels)))
@@ -121,8 +121,7 @@ def _render_result(graph, result):
     st.markdown(f"**Colours:** {colour_count} | **Runtime:** {result.elapsed_ms:.3f} ms | **Calls:** {result.recursive_calls:,}")
     summary = summarize_results(st.session_state.get("history", [result]))
     st.caption(f"{names[result.termination_reason]} | Completed goals: {summary['successes']}/{summary['runs']} ({summary['success_rate_percent']:.0f}%).")
-    a, b, c = st.columns(3)
-    with a.popover("Details"):
+    with st.expander("Result details"):
         if result.goal == "minimum":
             st.write("Proved lower bound:", result.lower_bound)
             st.write("Feasible upper bound:", result.upper_bound)
@@ -132,8 +131,9 @@ def _render_result(graph, result):
         if result.colouring is not None:
             with st.container(height=200, border=False):
                 st.table([{"Vertex": v, "Colour": c} for v, c in zip(graph.display_labels, result.colouring)])
-    b.download_button("Export JSON", result_json(graph, result), "result.json", "application/json")
-    c.download_button("Export CSV", result_csv(graph, result), "result.csv", "text/csv")
+    a, b = st.columns(2)
+    a.download_button("Export JSON", result_json(graph, result), "result.json", "application/json")
+    b.download_button("Export CSV", result_csv(graph, result), "result.csv", "text/csv")
 
 
 def render_graph_panel(parsed=None, result=None, graph_renderer=None):
@@ -199,7 +199,7 @@ def render_backtracking_page(graph_renderer=None):
                 parsed = render_graph_input(running)
             with settings_panel, st.container(gap="xxsmall"):
                 st.subheader("Search settings")
-                goal_label = st.selectbox("Goal", ("Find minimum colours", "Find a colouring with k colours"),
+                goal_label = st.radio("Goal", ("Find minimum colours", "Find a colouring with k colours"),
                                           key="goal", disabled=running, on_change=_clear_result)
                 goal = "minimum" if goal_label == "Find minimum colours" else "fixed_k"
                 k = None
@@ -208,10 +208,10 @@ def render_backtracking_page(graph_renderer=None):
                                         value=3, step=1, key="target_k", disabled=running, on_change=_clear_result)
                 seconds = st.number_input("Time limit (seconds)", min_value=0.01, max_value=300.0,
                                           value=30.0, step=1.0, key="seconds", disabled=running, on_change=_clear_result)
-                with st.popover("Advanced settings"):
-                    calls = st.number_input("Recursive call limit (0 = no call limit)", min_value=0,
-                                            value=0, step=1000, key="calls", disabled=running, on_change=_clear_result)
-                    st.caption("Time limits apply to the whole run. A stopped search may leave the minimum unproved.")
+                st.markdown("**Advanced settings**")
+                calls = st.number_input("Recursive call limit (0 = no call limit)", min_value=0,
+                                        value=0, step=1000, key="calls", disabled=running, on_change=_clear_result)
+                st.caption("Time limits apply to the whole run. A stopped search may leave the minimum unproved.")
             st.button("Reset graph", key="reset_graph", on_click=_reset, disabled=running)
             if "job" in st.session_state:
                 _poll_job()
