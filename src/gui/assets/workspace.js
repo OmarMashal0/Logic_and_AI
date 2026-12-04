@@ -24,11 +24,15 @@
   function apply(value, persist = false) {
     ratio = Math.max(0.25, Math.min(0.7, value));
     row.style.display = 'grid';
+    row.style.height = '100%';
+    row.style.minHeight = '0';
     row.style.gap = '0';
     row.style.gridTemplateColumns = `minmax(0, ${ratio}fr) 12px minmax(0, ${1-ratio}fr)`;
     panels.forEach((panel, i) => {
       panel.style.gridColumn = i ? '3' : '1';
       panel.style.width = '100%';
+      panel.style.height = '100%';
+      panel.style.minHeight = '0';
       panel.style.minWidth = '0';
       panel.style.maxWidth = 'none';
     });
@@ -64,12 +68,6 @@
     apply(event.key === 'Home' ? 0.45 : ratio + (event.key === 'ArrowLeft' ? -0.02 : 0.02), true);
   });
   divider.addEventListener('dblclick', () => apply(0.45, true));
-  function fitHeight() {
-    const remaining = Math.max(1, window.innerHeight - root.getBoundingClientRect().top);
-    root.style.setProperty('--workspace-height', `${remaining}px`);
-  }
-  window.addEventListener('resize', fitHeight);
-  fitHeight();
   apply(ratio);
 })();
 </script>

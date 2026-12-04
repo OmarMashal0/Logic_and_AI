@@ -108,8 +108,9 @@ A local JavaScript separator supports dragging, Left/Right keys and Home or
 double-click to reset 45/55. The chosen ratio persists for this browser session.
 Only trusted local layout assets are executed. The pinned Streamlit version is
 important because the divider locates its native column elements.
-Panels are borderless. Available height is measured from the workspace top to
-the viewport bottom and updated on resize; no fixed bottom gap is reserved.
+Panels are borderless. The workspace is fixed to the entire browser viewport
+(100dvh). The toolbar and separate page title are hidden; there is no reserved
+header/footer space. Row and column heights explicitly stretch to the viewport.
 The graph never scrolls. Controls retain overflow scrolling as an accessibility
 fallback for short/narrow windows, zoom, errors or unusually long content.
 Pass graph_renderer(graph, result) to render_backtracking_page, or call

@@ -32,10 +32,9 @@ const source = fs.readFileSync(path.join(__dirname, '../src/gui/assets/workspace
   .replace('<script>', '').replace('</script>', '');
 vm.runInNewContext(source, context);
 const divider = row.children[2];
-assert.equal(root.style['--workspace-height'], '800px');
-context.window.innerHeight = 700;
-context.window.resize();
-assert.equal(root.style['--workspace-height'], '600px');
+assert.equal(row.style.height, '100%');
+assert.equal(row.children[0].style.height, '100%');
+assert.equal(row.children[1].style.height, '100%');
 assert.equal(divider.attributes['aria-valuenow'], '45');
 assert.equal(row.children[0].style.gridColumn, '1');
 assert.equal(row.children[1].style.gridColumn, '3');

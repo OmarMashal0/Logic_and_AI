@@ -178,7 +178,6 @@ def render_backtracking_page(graph_renderer=None):
     """Compact 45/55 workbench; all controls left, graph alone on the right."""
     st.set_page_config(page_title="Graph Colouring Solver", layout="wide")
     apply_workspace_style()
-    st.subheader("Graph Colouring Solver")
     running = "job" in st.session_state
     with st.container(key="split_workspace"):
         controls, workspace = st.columns([45, 55], gap="small")
