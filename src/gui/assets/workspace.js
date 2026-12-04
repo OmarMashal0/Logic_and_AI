@@ -5,6 +5,12 @@
   const row = [...root.querySelectorAll('[data-testid="stHorizontalBlock"]')]
     .find(el => [...el.children].filter(c => c.dataset.testid === 'stColumn').length === 2);
   if (!row || row.querySelector('.graph-divider')) return;
+  const controls = root.querySelector('.st-key-controls_panel');
+  if (controls) {
+    controls.style.setProperty('height', 'calc(100dvh - 76px)', 'important');
+    controls.style.setProperty('max-height', 'calc(100dvh - 76px)', 'important');
+    controls.style.setProperty('overflow-y', 'auto', 'important');
+  }
   const panels = [...row.children].filter(el => el.dataset.testid === 'stColumn');
   let ratio = 0.45;
   try {

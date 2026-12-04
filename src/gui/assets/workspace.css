@@ -71,4 +71,104 @@
 }
 .graph-divider:hover::after, .graph-divider:focus-visible::after { width: 4px; left: 4px; }
 .graph-divider:focus-visible { outline: 2px solid #5C6B8A; outline-offset: -2px; }
+
+/* Compact workbench controls: one spacing scale, one field shape. */
+.st-key-controls_panel {
+    height: calc(100dvh - 76px) !important; max-height: calc(100dvh - 76px) !important;
+    overflow-y: auto !important; overflow-x: hidden;
+    overscroll-behavior: contain; scrollbar-gutter: stable;
+    padding: 0.8rem 1.1rem 1rem;
+    scrollbar-width: thin; scrollbar-color: var(--app-border) transparent;
+}
+.st-key-controls_panel > div { min-height: min-content; height: auto !important; }
+/* Fixed-height flex parents otherwise shrink every section to fit, causing overlap. */
+.st-key-controls_panel [data-testid="stVerticalBlock"] > div {
+    flex-shrink: 0 !important;
+}
+.st-key-controls_panel [data-testid="stHorizontalBlock"] {
+    height: auto !important; min-height: min-content; flex-shrink: 0 !important;
+}
+.st-key-controls_panel [data-testid="stColumn"] {
+    height: auto !important; min-height: min-content; flex-shrink: 0 !important;
+}
+.st-key-graph_input_section, .st-key-search_section, .st-key-project_heading {
+    height: auto !important; min-height: min-content; flex-shrink: 0 !important;
+}
+.st-key-controls_panel [data-testid="stVerticalBlock"] { gap: 0.25rem; }
+.st-key-project_heading { padding-bottom: 0.2rem; }
+.workbench-title { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--app-border); }
+.workbench-title strong { font-size: clamp(1.15rem, 1.5vw, 1.6rem); font-weight: 600; letter-spacing: -0.035em; }
+.workbench-title span { color: var(--app-muted); font-size: 0.75rem; }
+.section-heading { display: flex; align-items: center; margin: 0.1rem 0 0.15rem; }
+.section-heading strong { font-size: 0.95rem; font-weight: 650; }
+.st-key-search_section { padding-top: 0.45rem; border-top: 1px solid color-mix(in srgb, var(--app-border) 40%, transparent); }
+.st-key-controls_panel [data-testid="stWidgetLabel"] p { font-size: 0.8rem; font-weight: 550; }
+.st-key-controls_panel [data-testid="stCaptionContainer"] p { font-size: 0.73rem; line-height: 1.35; }
+.st-key-controls_panel [data-baseweb="select"] > div,
+.st-key-controls_panel [data-testid="stNumberInputContainer"],
+.st-key-controls_panel textarea { border-radius: 6px; border: 1px solid var(--app-border); }
+.st-key-controls_panel [data-baseweb="select"] > div { min-height: 34px; }
+.st-key-controls_panel [data-testid="stNumberInputContainer"] { min-height: 34px; }
+.st-key-controls_panel [data-testid="stNumberInputContainer"] input { min-height: 32px; }
+.st-key-edge_text textarea { font: 0.9rem/1.5 ui-monospace, Consolas, monospace; padding: 0.6rem 0.8rem; }
+/* Joined segments: one boundary with internal separators. */
+.st-key-input_source, .st-key-goal, .st-key-label_base { margin-bottom: 0.35rem; }
+.st-key-controls_panel [data-testid="stButtonGroup"] [role="group"],
+.st-key-controls_panel [data-testid="stButtonGroup"] [data-baseweb="button-group"] {
+    gap: 0 !important; padding: 0; border-radius: 7px; overflow: hidden;
+}
+.st-key-controls_panel button[data-variant="segmented_control"],
+.st-key-controls_panel button[kind^="segmented_control"] {
+    min-height: 34px; padding: 0.3rem 0.7rem; margin: 0 !important;
+    border: 1px solid var(--app-border) !important;
+    border-radius: 0 !important;
+    background: var(--app-surface) !important;
+    color: var(--app-text) !important; cursor: pointer; font-weight: 500;
+}
+.st-key-controls_panel button[data-variant="segmented_control"]:first-child,
+.st-key-controls_panel button[kind^="segmented_control"]:first-child {
+    border-radius: 7px 0 0 7px !important;
+}
+.st-key-controls_panel button[data-variant="segmented_control"]:last-child,
+.st-key-controls_panel button[kind^="segmented_control"]:last-child {
+    border-radius: 0 7px 7px 0 !important;
+}
+.st-key-controls_panel button[data-variant="segmented_control"] + button,
+.st-key-controls_panel button[kind^="segmented_control"] + button {
+    border-left-width: 0 !important;
+}
+.st-key-controls_panel button[data-variant="segmented_control"][data-selected],
+.st-key-controls_panel button[data-variant="segmented_control"][aria-pressed="true"],
+.st-key-controls_panel button[kind="segmented_controlActive"] {
+    background: var(--app-accent) !important;
+    color: var(--app-on-accent) !important; font-weight: 650;
+}
+.st-key-controls_panel button[data-variant="segmented_control"]:hover:not(:disabled),
+.st-key-controls_panel button[kind^="segmented_control"]:hover:not(:disabled) {
+    filter: brightness(1.12);
+}
+.st-key-controls_panel button { min-height: 32px; border-radius: 6px; font-size: 0.82rem; }
+.st-key-reset_graph button { background: transparent !important; }
+.st-key-run_action {
+    position: fixed; bottom: 0; left: 0;
+    width: calc(var(--grid-left, calc(45vw + 6.6px)) - 12px) !important;
+    height: 76px; box-sizing: border-box; padding: 12px 1.1rem 20px;
+    background: var(--app-background); z-index: 8;
+    border-top: 1px solid color-mix(in srgb, var(--app-border) 35%, transparent);
+}
+.st-key-run_action button { min-height: 40px; font-weight: 650; }
+.st-key-controls_panel [data-testid="stExpander"] { border: 0; border-top: 1px solid var(--app-border); border-radius: 0; }
+.st-key-graph_header h3 { font-size: 1rem; font-weight: 500; color: var(--app-muted) !important; }
+.st-key-validate_graph button {
+    background: color-mix(in srgb, var(--app-accent) 15%, var(--app-surface)) !important;
+    border-color: var(--app-accent) !important;
+}
+.st-key-controls_panel [data-baseweb="input"]:focus-within,
+.st-key-controls_panel [data-baseweb="select"] > div:focus-within {
+    outline: 2px solid color-mix(in srgb, var(--app-accent) 35%, transparent);
+    outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+    .st-key-controls_panel button { transition: none !important; }
+}
 </style>

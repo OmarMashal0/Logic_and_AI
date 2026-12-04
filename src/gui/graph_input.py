@@ -37,26 +37,29 @@ def _reset():
     st.session_state["upload_version"] = st.session_state.get("upload_version", 0) + 1
 
 
-def render_graph_input(disabled: bool = False):
+def render_graph_input(disabled: bool = False, settings_renderer=None):
     """Render reusable controls and return the last validated ParsedGraph or None."""
-    st.subheader("Enter your graph")
-    source = st.radio("Input source", ("Manual input", "Upload DIMACS file", "Benchmark"),
+    st.html('<div class="section-heading"><strong>Graph</strong></div>')
+    source = st.segmented_control("Input source", ("Manual input", "Upload DIMACS file", "Benchmark"),
                       format_func={"Manual input": "Manual", "Upload DIMACS file": "Upload", "Benchmark": "Dataset"}.get,
-                      horizontal=True, key="input_source", disabled=disabled,
+                      default="Manual input", required=True, width="stretch", label_visibility="collapsed", key="input_source", disabled=disabled,
                       on_change=_invalidate_graph)
     upload = None
     selected = None
     if source == "Manual input":
-        a, b = st.columns(2)
-        n = a.number_input("Vertex count", min_value=1, max_value=MAX_VERTICES,
-                           value=4, step=1, key="vertex_count", disabled=disabled,
-                           on_change=_invalidate_graph)
-        base = b.radio("Labels start at", (1, 0), horizontal=True, key="label_base", disabled=disabled,
-                           on_change=_invalidate_graph)
-        st.caption(f"Valid vertex labels: {base} to {n + base - 1}.")
-        text = st.text_area("Edges", height=90, value="1 2\n2 3\n3 1\n3 4", key="edge_text",
-                            disabled=disabled, on_change=_invalidate_graph)
-        st.caption("One undirected edge per line, e.g. 1 2. Blank lines are allowed.")
+        parameters, edges_panel = st.columns([1.5, 1], gap="medium")
+        with parameters:
+            n = st.number_input("Vertex count", min_value=1, max_value=MAX_VERTICES,
+                                value=4, step=1, key="vertex_count", disabled=disabled,
+                                on_change=_invalidate_graph)
+            base = st.session_state.get("label_base", 1)
+            st.caption(f"Vertex numbers: {base} to {n + base - 1}.")
+            if settings_renderer is not None:
+                settings_renderer()
+        with edges_panel:
+            text = st.text_area("Edges", height=240, value="1 2\n2 3\n3 1\n3 4", key="edge_text",
+                                disabled=disabled, on_change=_invalidate_graph)
+            st.caption("One undirected edge per line, e.g. 1 2. Blank lines are allowed.")
 
     elif source == "Upload DIMACS file":
         version = st.session_state.get("upload_version", 0)
@@ -66,20 +69,15 @@ def render_graph_input(disabled: bool = False):
     else:
         selected = st.selectbox("Graph", sorted(p.name for p in DATA.glob("*.col")),
                                 key="benchmark", disabled=disabled, on_change=_invalidate_graph)
-    if st.button("Validate graph", key="validate_graph", disabled=disabled):
-        _invalidate_graph()
-        try:
-            if source == "Manual input":
-                parsed = parse_manual(int(n), text, base)
-            elif source == "Upload DIMACS file":
-                if upload is None:
-                    raise ValueError("Choose a .col graph file first.")
-                parsed = parse_dimacs(upload.getvalue(), upload.name)
-            else:
-                parsed = parse_dimacs((DATA / selected).read_bytes(), selected)
-            st.session_state["parsed_graph"] = parsed
-        except (ValueError, OSError) as exc:
-            st.session_state["input_error"] = str(exc)
+    if source != "Manual input" and settings_renderer is not None:
+        settings_renderer()
+    st.session_state["input_candidate"] = (
+        source, int(n) if source == "Manual input" else None,
+        text if source == "Manual input" else None,
+        upload.getvalue() if upload is not None else None,
+        upload.name if upload is not None else selected,
+    )
+    st.button("Reset graph", key="reset_graph", on_click=_reset, disabled=disabled)
     if st.session_state.get("input_error"):
         st.error(st.session_state["input_error"])
     parsed = st.session_state.get("parsed_graph")
@@ -125,8 +123,9 @@ def _render_result(graph, result):
         if result.goal == "minimum":
             st.write("Proved lower bound:", result.lower_bound)
             st.write("Feasible upper bound:", result.upper_bound)
-        st.write({"assignments": result.assignments, "backtracks": result.backtracks,
-                  "colour_targets_tested": result.targets_tested, "conflicts": result.conflicts})
+        st.caption(f"Assignments: {result.assignments:,} ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Backtracks: {result.backtracks:,}")
+        st.caption("Targets tested: " + ", ".join(map(str, result.targets_tested)))
+        st.caption(f"Conflicts: {result.conflicts if result.conflicts is not None else 'unavailable'}")
         st.caption("Run history resets when input/settings change. Repeated exact runs measure timing variation.")
         if result.colouring is not None:
             with st.container(height=200, border=False):
@@ -184,6 +183,36 @@ def _poll_job():
         st.info("Stopping...")
 
 
+def render_search_settings(running=False):
+    """Compact search controls that can occupy the spare space beside the editor."""
+    st.html('<div class="section-heading"><strong>Search</strong></div>')
+    goal_label = st.segmented_control(
+        "Goal", ("Find minimum colours", "Find a colouring with k colours"),
+        format_func={"Find minimum colours": "Minimum colours",
+                     "Find a colouring with k colours": "Fixed colour target"}.get,
+        default="Find minimum colours", required=True, width="stretch", key="goal", disabled=running, on_change=_clear_result)
+    goal = "minimum" if goal_label == "Find minimum colours" else "fixed_k"
+    k = None
+    if goal == "fixed_k":
+        k = st.number_input("Colour target (k)", min_value=1, max_value=MAX_VERTICES,
+                            value=3, step=1, key="target_k", disabled=running,
+                            on_change=_clear_result)
+    with st.expander("Advanced settings"):
+        if st.session_state.get("input_source", "Manual input") == "Manual input":
+            st.segmented_control("Vertex numbering", (1, 0), default=1,
+                                 required=True, key="label_base", disabled=running,
+                                 on_change=_invalidate_graph)
+        limits = st.columns(2, gap="small")
+        seconds = limits[0].number_input(
+            "Time limit (seconds)", min_value=0.01, max_value=300.0,
+            value=30.0, step=1.0, key="seconds", disabled=running, on_change=_clear_result)
+        calls = limits[1].number_input(
+            "Recursive call limit", min_value=0, value=0, step=1000, key="calls",
+            disabled=running, on_change=_clear_result)
+        st.caption("0 calls means no call limit. The time limit covers the whole search.")
+    return SolverSettings(goal, int(k) if k is not None else None, seconds, int(calls) or None)
+
+
 def render_backtracking_page(graph_renderer=None):
     """Compact 45/55 workbench; all controls left, graph alone on the right."""
     st.set_page_config(page_title="Graph Colouring Solver", layout="wide")
@@ -193,38 +222,42 @@ def render_backtracking_page(graph_renderer=None):
     with st.container(key="split_workspace"):
         controls, workspace = st.columns([45, 55], gap="small")
         with controls, st.container(border=False, key="controls_panel", gap="xxsmall"):
-            st.subheader("Graph Colouring Solver", anchor=False)
-            inputs, settings_panel = st.columns([1, 1], gap="medium")
-            with inputs, st.container(gap="xxsmall"):
-                parsed = render_graph_input(running)
-            with settings_panel, st.container(gap="xxsmall"):
-                st.subheader("Search settings")
-                goal_label = st.radio("Goal", ("Find minimum colours", "Find a colouring with k colours"),
-                                          key="goal", disabled=running, on_change=_clear_result)
-                goal = "minimum" if goal_label == "Find minimum colours" else "fixed_k"
-                k = None
-                if goal == "fixed_k":
-                    k = st.number_input("Colour target (k)", min_value=1, max_value=MAX_VERTICES,
-                                        value=3, step=1, key="target_k", disabled=running, on_change=_clear_result)
-                seconds = st.number_input("Time limit (seconds)", min_value=0.01, max_value=300.0,
-                                          value=30.0, step=1.0, key="seconds", disabled=running, on_change=_clear_result)
-                st.markdown("**Advanced settings**")
-                calls = st.number_input("Recursive call limit (0 = no call limit)", min_value=0,
-                                        value=0, step=1000, key="calls", disabled=running, on_change=_clear_result)
-                st.caption("Time limits apply to the whole run. A stopped search may leave the minimum unproved.")
-            st.button("Reset graph", key="reset_graph", on_click=_reset, disabled=running)
+            with st.container(key="project_heading", gap="xxsmall"):
+                st.html('<div class="workbench-title"><strong>Graph Colouring</strong><span>Backtracking solver</span></div>')
+            settings_value = []
+            def search_controls():
+                """Capture the settings rendered alongside the graph editor."""
+                settings_value.append(render_search_settings(running))
+            with st.container(gap="xxsmall", key="graph_input_section"):
+                parsed = render_graph_input(running, settings_renderer=search_controls)
+            settings = settings_value[0]
             if "job" in st.session_state:
                 _poll_job()
             if st.session_state.get("run_error"):
                 st.error(st.session_state["run_error"])
             if "result" in st.session_state:
+                st.html('<div class="section-heading"><strong>Result</strong></div>')
                 _render_result(st.session_state["result_graph"], st.session_state["result"])
             with st.container(key="run_action"):
                 if st.button("Run solver", key="run_solver", type="primary", width="stretch",
-                             disabled=running or parsed is None):
+                             disabled=running):
                     st.session_state.pop("result", None)
                     st.session_state.pop("run_error", None)
-                    settings = SolverSettings(goal, int(k) if k is not None else None, seconds, int(calls) or None)
+                    try:
+                        source, n, text, raw, name = st.session_state["input_candidate"]
+                        if source == "Manual input":
+                            parsed = parse_manual(n, text, st.session_state.get("label_base", 1))
+                        elif source == "Upload DIMACS file":
+                            if raw is None:
+                                raise ValueError("Choose a .col graph file first.")
+                            parsed = parse_dimacs(raw, name)
+                        else:
+                            parsed = parse_dimacs((DATA / name).read_bytes(), name)
+                        st.session_state["parsed_graph"] = parsed
+                        st.session_state.pop("input_error", None)
+                    except (ValueError, OSError) as exc:
+                        st.session_state["input_error"] = str(exc)
+                        st.rerun()
                     job = SearchJob(parsed.graph, settings)
                     st.session_state["job"] = job
                     job.start()

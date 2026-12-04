@@ -92,6 +92,13 @@ def apply_theme(mode: str = DEFAULT_THEME):
         [data-testid="stNumberInputContainer"]:focus-within {
             border-color: var(--app-accent) !important;
         }
+        [data-baseweb="radio"]:has(input:checked) > div:first-child {
+            background-color: var(--app-accent) !important;
+        }
+        [data-testid="stExpander"] summary { color: var(--app-text) !important; }
+        [data-testid="stExpander"] [data-testid="stJson"] {
+            background-color: var(--app-surface) !important;
+        }
         input::placeholder, textarea::placeholder { color: var(--app-muted) !important; }
         /* Help icons are not filled action buttons. Keep their native geometry. */
         [data-testid="stTooltipIcon"], [data-testid="stTooltipIcon"] button,

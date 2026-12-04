@@ -101,8 +101,9 @@ arrays use 0 only for partial progress; complete valid arrays use 1..k. Keep the
 original vertex order when returning local-search output. Use count_conflicts
 for scoring and validate_colouring for final checks. Pass the outer deadline and
 cancel check into repair; do not restart the full time budget per repair.
-The workbench starts at 45% controls / 55% graph. The left panel groups graph
-entry and search settings side by side, with actions and compact results below.
+The workbench starts at 45% controls / 55% graph. The left panel stacks full-width Graph input, Search settings and Results
+sections. Manual vertex settings sit beside the edge editor. Validate/Reset
+share an action row; target and run limits share a row below the goal choice.
 Advanced settings are always visible. Graph/result details expand inline;
 exports are ordinary buttons. Short choices use radio options, while the long
 benchmark list remains a dropdown.

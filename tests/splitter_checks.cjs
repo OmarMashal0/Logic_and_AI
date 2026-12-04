@@ -22,6 +22,7 @@ row.querySelector = () => null;
 row.getBoundingClientRect = () => ({ left: 0, width: 1012 });
 const root = element();
 root.querySelectorAll = () => [row];
+root.querySelector = () => null;
 root.getBoundingClientRect = () => ({ top: 100 });
 const saved = new Map();
 const context = {
