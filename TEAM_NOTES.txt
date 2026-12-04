@@ -160,3 +160,8 @@ The right canvas has a 28px grid with 1px lines at 6% text-colour opacity.
 Its header uses one non-wrapping horizontal row: Graph view left, mode switch
 right. The project title belongs inside the left panel, not above the workspace.
 Use a transparent graph renderer background to retain the grid beneath it.
+
+The grid is painted on the full right-hand column, not on the content-sized
+Streamlit block. graph_drawing is an absolute full-panel layer; graph_header
+and the empty-state caption float above it. A renderer should fit its chart to
+that layer and use a transparent background rather than its own fixed-height box.

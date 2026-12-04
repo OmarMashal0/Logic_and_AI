@@ -145,13 +145,16 @@ def render_graph_panel(parsed=None, result=None, graph_renderer=None):
             st.segmented_control("Appearance", ("Light", "Navy", "Dark"),
                                  default=DEFAULT_THEME, required=True, key="appearance",
                                  label_visibility="collapsed", width="content")
-        if parsed is None:
-            st.caption("The graph will appear here. Enter and validate a graph to begin.")
-        elif graph_renderer is not None:
-            graph_renderer(parsed.graph, result)
-        else:
-            st.caption(f"{parsed.graph.vertex_count} vertices | {len(parsed.graph.edges)} edges")
-            st.caption("The graph will appear here.")
+        with st.container(border=False, key="graph_drawing"):
+            if parsed is not None and graph_renderer is not None:
+                graph_renderer(parsed.graph, result)
+        if graph_renderer is None or parsed is None:
+            with st.container(border=False, key="graph_status"):
+                if parsed is None:
+                    st.caption("The graph will appear here. Enter and validate a graph to begin.")
+                else:
+                    st.caption(f"{parsed.graph.vertex_count} vertices | {len(parsed.graph.edges)} edges")
+                    st.caption("The graph will appear here.")
 
 
 @st.fragment(run_every=0.2)

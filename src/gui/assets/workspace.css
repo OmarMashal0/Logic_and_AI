@@ -19,17 +19,33 @@
 .st-key-controls_panel [data-testid="stAlert"] {
     border: 0; background: transparent; padding: 0;
 }
-.st-key-graph_canvas {
+.st-key-split_workspace [data-testid="stColumn"]:has(.st-key-graph_canvas) {
+    position: relative;
+    height: 100dvh !important;
     overflow: hidden;
     background-image:
         linear-gradient(to right, color-mix(in srgb, var(--app-text) 6%, transparent) 1px, transparent 1px),
         linear-gradient(to bottom, color-mix(in srgb, var(--app-text) 6%, transparent) 1px, transparent 1px);
     background-size: 28px 28px;
 }
+.st-key-graph_canvas {
+    position: absolute; inset: 0;
+    width: 100% !important; height: 100% !important;
+    padding: 0; overflow: hidden;
+    background-color: transparent !important;
+}
 .st-key-graph_header {
-    min-height: 3rem; flex-shrink: 0;
-    background-color: var(--app-background);
-    position: relative; z-index: 1;
+    position: absolute; top: 1rem; left: 1.25rem; right: 1.25rem;
+    width: auto !important; min-height: 3rem; z-index: 3;
+    background: transparent;
+}
+.st-key-graph_drawing {
+    position: absolute; inset: 0; width: 100% !important;
+    height: 100% !important; overflow: hidden; z-index: 1;
+}
+.st-key-graph_status {
+    position: absolute; top: 5rem; left: 1.25rem; right: 1.25rem;
+    width: auto !important; z-index: 2; pointer-events: none;
 }
 .graph-divider {
     position: absolute; top: 0; bottom: 0; width: 12px;
