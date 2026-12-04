@@ -13,6 +13,8 @@ Core checks without Streamlit:
   python -m src.cli --vertices 4 --edges "1 2;2 3;3 1;3 4"
   python -m src.cli --file data/myciel3.col --k 3
   python -m src.cli --file data/myciel4.col --max-calls 10
+Divider behavior check (Node.js, optional for developers):
+  node tests/splitter_checks.cjs
 Tests including the interface:
   .venv\Scripts\python.exe -m unittest discover -v
 
@@ -99,9 +101,15 @@ arrays use 0 only for partial progress; complete valid arrays use 1..k. Keep the
 original vertex order when returning local-search output. Use count_conflicts
 for scoring and validate_colouring for final checks. Pass the outer deadline and
 cancel check into repair; do not restart the full time budget per repair.
-The UI keeps all input/search controls and result details in one native resizable
-sidebar. Drag its right border to redistribute width. Only the controls sidebar
-scrolls; the graph canvas on the right is sized to the viewport and does not scroll.
+The workbench starts at 45% controls / 55% graph. The left panel groups graph
+entry and search settings side by side, with actions and compact results below.
+Advanced settings, assignments and exports use popovers to save height.
+A local JavaScript separator supports dragging, Left/Right keys and Home or
+double-click to reset 45/55. The chosen ratio persists for this browser session.
+Only trusted local layout assets are executed. The pinned Streamlit version is
+important because the divider locates its native column elements.
+The graph never scrolls. Controls retain overflow scrolling as an accessibility
+fallback for short/narrow windows, zoom, errors or unusually long content.
 Pass graph_renderer(graph, result) to render_backtracking_page, or call
 render_graph_panel(parsed, result, graph_renderer) from the final layout.
 The renderer receives the validated Graph and current SolverResult (or None).

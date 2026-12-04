@@ -49,7 +49,7 @@ class InterfaceTests(unittest.TestCase):
         app.selectbox(key="input_source").set_value("Benchmark").run()
         app.selectbox(key="benchmark").set_value("myciel3.col").run()
         app.button(key="validate_graph").click().run()
-        app.radio(key="goal").set_value("Find a colouring with k colours").run()
+        app.selectbox(key="goal").set_value("Find a colouring with k colours").run()
         app.number_input(key="target_k").set_value(3).run()
         app.button(key="run_solver").click().run()
         if "job" in app.session_state:
@@ -86,11 +86,10 @@ class InterfaceTests(unittest.TestCase):
         self.assertTrue(any("The graph will appear here" in x.value for x in app.caption))
 
 
-    def test_all_inputs_are_in_one_sidebar(self):
+    def test_compact_controls_and_graph_panel(self):
         app = AppTest.from_file(str(MAIN), default_timeout=15).run()
-        self.assertTrue(any(x.label == "Vertex count" for x in app.sidebar.number_input))
-        self.assertTrue(any(x.label == "Goal" for x in app.sidebar.radio))
-        self.assertTrue(any(x.label == "Run solver" for x in app.sidebar.button))
-        self.assertFalse(app.main.number_input)
-        self.assertFalse(app.main.radio)
-        self.assertFalse(app.main.text_area)
+        self.assertFalse(app.sidebar.number_input)
+        self.assertTrue(any(x.label == "Vertex count" for x in app.number_input))
+        self.assertTrue(any(x.label == "Goal" for x in app.selectbox))
+        self.assertTrue(any(x.proto.popover.label == "Advanced settings" for x in app.get("popover")))
+        self.assertTrue(any(x.value == "Graph view" for x in app.subheader))

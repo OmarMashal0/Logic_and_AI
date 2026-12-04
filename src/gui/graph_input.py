@@ -5,6 +5,7 @@ from ..graph_io import parse_manual, parse_dimacs, validate_colouring, to_dimacs
 from ..models import MAX_VERTICES, SolverSettings
 from ..reporting import result_json, result_csv, summarize_results
 from .search_job import SearchJob
+from .layout import apply_workspace_style, enable_workspace_resize
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 
@@ -51,7 +52,7 @@ def render_graph_input(disabled: bool = False):
         base = b.selectbox("Labels start at", (1, 0), key="label_base", disabled=disabled,
                            on_change=_invalidate_graph)
         st.caption(f"Valid vertex labels: {base} to {n + base - 1}.")
-        text = st.text_area("Edges", height=115, value="1 2\n2 3\n3 1\n3 4", key="edge_text",
+        text = st.text_area("Edges", height=90, value="1 2\n2 3\n3 1\n3 4", key="edge_text",
                             help="One undirected edge per line, with two integer endpoints separated by spaces. Blank lines are allowed.",
                             disabled=disabled, on_change=_invalidate_graph)
 
@@ -63,7 +64,8 @@ def render_graph_input(disabled: bool = False):
     else:
         selected = st.selectbox("Graph", sorted(p.name for p in DATA.glob("*.col")),
                                 key="benchmark", disabled=disabled, on_change=_invalidate_graph)
-    if st.button("Validate graph", key="validate_graph", disabled=disabled):
+    validation, inspection = st.columns(2)
+    if validation.button("Validate graph", key="validate_graph", disabled=disabled):
         _invalidate_graph()
         try:
             if source == "Manual input":
@@ -83,10 +85,10 @@ def render_graph_input(disabled: bool = False):
     if parsed is not None:
         graph = parsed.graph
         isolated = sum(not neighbours for neighbours in graph.adjacency)
-        st.success(f"Graph valid: {graph.vertex_count} vertices, {len(graph.edges)} edges, {isolated} isolated vertices.")
-        if parsed.duplicates_ignored:
-            st.info(f"Ignored {parsed.duplicates_ignored} duplicate/reversed edge records.")
-        with st.popover("Inspect graph"):
+        st.success(f"Graph valid: {graph.vertex_count} vertices, {len(graph.edges)} edges.")
+        with inspection.popover("Inspect graph"):
+            st.write("Isolated vertices:", isolated)
+            st.write("Duplicate/reversed records ignored:", parsed.duplicates_ignored)
             st.write("Vertex labels:", ", ".join(map(str, graph.display_labels)))
             st.dataframe([{"From": u + graph.label_base, "To": v + graph.label_base}
                           for u, v in graph.edges[:200]], hide_index=True, height=180)
@@ -113,10 +115,8 @@ def _render_result(graph, result):
         st.warning("Search stopped without a complete colouring. This does not prove impossibility.")
     names = {"solution_found": "Solution found", "search_exhausted": "Search exhausted",
              "time_limit": "Time limit", "call_limit": "Call limit", "cancelled": "Cancelled"}
-    a, b, c = st.columns(3)
-    a.metric("Colours used", result.colours_used if result.valid else "Unavailable")
-    b.metric("Runtime (ms)", f"{result.elapsed_ms:.3f}")
-    c.metric("Recursive calls", result.recursive_calls)
+    colour_count = result.colours_used if result.valid else "Unavailable"
+    st.markdown(f"**Colours:** {colour_count} | **Runtime:** {result.elapsed_ms:.3f} ms | **Calls:** {result.recursive_calls:,}")
     summary = summarize_results(st.session_state.get("history", [result]))
     st.caption(f"{names[result.termination_reason]} | Completed goals: {summary['successes']}/{summary['runs']} ({summary['success_rate_percent']:.0f}%).")
     a, b, c = st.columns(3)
@@ -175,61 +175,48 @@ def _poll_job():
 
 
 def render_backtracking_page(graph_renderer=None):
-    """One native resizable controls sidebar and a non-scrolling graph workspace."""
-    st.set_page_config(page_title="Graph Colouring Solver", layout="wide",
-                       initial_sidebar_state="expanded")
-    # Native Streamlit handles dragging the sidebar divider. The stable keyed
-    # canvas needs viewport sizing because a fixed pixel height would overflow
-    # smaller windows. No widget styles or resize scripts are overridden.
-    st.html("""<style>
-        [data-testid="stMain"] { overflow: hidden; }
-        [data-testid="stMainBlockContainer"] {
-            padding-top: 3.5rem; padding-bottom: 1rem;
-        }
-        .st-key-graph_canvas {
-            height: calc(100dvh - 10rem);
-            max-height: calc(100dvh - 10rem);
-            box-sizing: border-box;
-            overflow: hidden;
-        }
-        .st-key-graph_canvas > div { height: 100%; overflow: hidden; }
-    </style>""")
-    st.header("Graph Colouring Solver")
+    """Compact 45/55 workbench; all controls left, graph alone on the right."""
+    st.set_page_config(page_title="Graph Colouring Solver", layout="wide")
+    apply_workspace_style()
+    st.subheader("Graph Colouring Solver")
     running = "job" in st.session_state
-    with st.sidebar:
-        st.caption("Drag the right edge of this panel to resize it.")
-        parsed = render_graph_input(running)
-        st.divider()
-        st.subheader("Search settings")
-        goal_label = st.radio("Goal", ("Find minimum colours", "Find a colouring with k colours"),
-                              key="goal", disabled=running, on_change=_clear_result)
-        goal = "minimum" if goal_label == "Find minimum colours" else "fixed_k"
-        k = None
-        if goal == "fixed_k":
-            k = st.number_input("Colour target (k)", min_value=1, max_value=MAX_VERTICES,
-                                value=3, step=1, key="target_k", disabled=running, on_change=_clear_result)
-        seconds = st.number_input("Time limit (seconds)", min_value=0.01, max_value=300.0,
-                                  value=30.0, step=1.0, key="seconds", disabled=running, on_change=_clear_result)
-        with st.expander("Advanced settings"):
-            calls = st.number_input("Recursive call limit (0 = no call limit)", min_value=0,
-                                    value=0, step=1000, key="calls", disabled=running, on_change=_clear_result)
-            st.caption("Time limits apply to the whole run. A stopped search may leave the minimum unproved.")
-        run, reset = st.columns(2)
-        if run.button("Run solver", key="run_solver", type="primary", disabled=running or parsed is None):
-            st.session_state.pop("result", None)
-            st.session_state.pop("run_error", None)
-            settings = SolverSettings(goal, int(k) if k is not None else None, seconds, int(calls) or None)
-            job = SearchJob(parsed.graph, settings)
-            st.session_state["job"] = job
-            job.start()
-            st.rerun()
-        reset.button("Reset graph", key="reset_graph", on_click=_reset, disabled=running)
-        if "job" in st.session_state:
-            _poll_job()
-        if st.session_state.get("run_error"):
-            st.error(st.session_state["run_error"])
-        if "result" in st.session_state:
-            st.divider()
-            st.subheader("Result")
-            _render_result(st.session_state["result_graph"], st.session_state["result"])
-    render_graph_panel(parsed, st.session_state.get("result"), graph_renderer)
+    with st.container(key="split_workspace"):
+        controls, workspace = st.columns([45, 55], gap="small")
+        with controls, st.container(border=True, key="controls_panel", gap="xxsmall"):
+            inputs, settings_panel = st.columns([1, 1], gap="medium")
+            with inputs, st.container(gap="xxsmall"):
+                parsed = render_graph_input(running)
+            with settings_panel, st.container(gap="xxsmall"):
+                st.subheader("Search settings")
+                goal_label = st.selectbox("Goal", ("Find minimum colours", "Find a colouring with k colours"),
+                                          key="goal", disabled=running, on_change=_clear_result)
+                goal = "minimum" if goal_label == "Find minimum colours" else "fixed_k"
+                k = None
+                if goal == "fixed_k":
+                    k = st.number_input("Colour target (k)", min_value=1, max_value=MAX_VERTICES,
+                                        value=3, step=1, key="target_k", disabled=running, on_change=_clear_result)
+                seconds = st.number_input("Time limit (seconds)", min_value=0.01, max_value=300.0,
+                                          value=30.0, step=1.0, key="seconds", disabled=running, on_change=_clear_result)
+                with st.popover("Advanced settings"):
+                    calls = st.number_input("Recursive call limit (0 = no call limit)", min_value=0,
+                                            value=0, step=1000, key="calls", disabled=running, on_change=_clear_result)
+                    st.caption("Time limits apply to the whole run. A stopped search may leave the minimum unproved.")
+            run, reset = st.columns(2)
+            if run.button("Run solver", key="run_solver", type="primary", disabled=running or parsed is None):
+                st.session_state.pop("result", None)
+                st.session_state.pop("run_error", None)
+                settings = SolverSettings(goal, int(k) if k is not None else None, seconds, int(calls) or None)
+                job = SearchJob(parsed.graph, settings)
+                st.session_state["job"] = job
+                job.start()
+                st.rerun()
+            reset.button("Reset graph", key="reset_graph", on_click=_reset, disabled=running)
+            if "job" in st.session_state:
+                _poll_job()
+            if st.session_state.get("run_error"):
+                st.error(st.session_state["run_error"])
+            if "result" in st.session_state:
+                _render_result(st.session_state["result_graph"], st.session_state["result"])
+        with workspace:
+            render_graph_panel(parsed, st.session_state.get("result"), graph_renderer)
+    enable_workspace_resize()

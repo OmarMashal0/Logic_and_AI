@@ -1,0 +1,25 @@
+<style>
+[data-testid="stMainBlockContainer"] { padding: 3.5rem 1.5rem 1rem; }
+.st-key-split_workspace { height: calc(100dvh - 8rem); }
+.st-key-split_workspace > div { height: 100%; }
+.st-key-split_workspace > div > [data-testid="stHorizontalBlock"] {
+    height: 100%; position: relative; align-items: stretch;
+}
+.st-key-controls_panel, .st-key-graph_canvas {
+    height: calc(100dvh - 8rem); box-sizing: border-box;
+}
+.st-key-controls_panel { overflow: auto; }
+.st-key-graph_canvas { overflow: hidden; }
+.st-key-graph_canvas > div { height: 100%; overflow: hidden; }
+.graph-divider {
+    position: absolute; top: 0; bottom: 0; width: 12px;
+    cursor: col-resize; touch-action: none; z-index: 2;
+    border: 0; background: transparent;
+}
+.graph-divider::after {
+    content: ""; position: absolute; left: 5px; top: 0; bottom: 0;
+    width: 2px; background: #5C6B8A;
+}
+.graph-divider:hover::after, .graph-divider:focus-visible::after { width: 4px; left: 4px; }
+.graph-divider:focus-visible { outline: 2px solid #5C6B8A; outline-offset: -2px; }
+</style>
