@@ -6,11 +6,10 @@
 # Nada's Part - GA Part 1
 # ========================================
 
-"""Build random and greedy graph-colouring chromosomes and populations.
+"""Provide GA population, fitness, selection, and reporting helpers.
 
-Score chromosomes by edge conflicts, select parents with a caller-supplied
-random generator, and summarize population fitness, diversity, and the lowest
-conflict count across unsuccessful runs.
+Chromosome indices follow the graph's vertex order, with colours from 1 to k.
+The caller supplies the random generator so a run can be reproduced.
 """
 
 from .graph_io import count_conflicts
@@ -19,7 +18,7 @@ from .reporting import is_success
 
 # Chromosomes and initial population
 def create_random_chromosome(graph, k, rng):
-    """Return one random colour in 1..k for each vertex."""
+    """Use rng to return one random colour in 1..k for every graph vertex."""
     if type(k) is not int or k < 1:
         raise ValueError("Colour limit must be a positive integer.")
 
@@ -30,10 +29,11 @@ def create_random_chromosome(graph, k, rng):
 
 
 def create_initial_population(graph, k, population_size, rng, use_greedy=False, *, greedy_count=None):
-    """Build a population with greedy seeds and random remaining members.
+    """Return population_size independent chromosomes using the supplied rng.
 
-    An explicit greedy_count, including zero, takes precedence over use_greedy.
-    When greedy_count is None, use_greedy adds one seed if true and zero otherwise.
+    An explicit greedy_count, including zero, overrides use_greedy.
+    Otherwise use_greedy selects one greedy seed or none. Random chromosomes
+    fill the remaining slots.
     """
     if type(population_size) is not int or population_size < 1:
         raise ValueError("Population size must be a positive integer.")
@@ -45,7 +45,7 @@ def create_initial_population(graph, k, population_size, rng, use_greedy=False, 
     population = []
     if greedy_count > 0:
         population.append(create_greedy_chromosome(graph, k))
-    # Vary the vertex order for additional greedy seeds.
+    # Shuffle later seeds so they can explore different assignments.
     for _ in range(1, greedy_count):
         population.append(create_greedy_chromosome(graph, k, rng))
     while len(population) < population_size:
@@ -55,7 +55,11 @@ def create_initial_population(graph, k, population_size, rng, use_greedy=False, 
 
 # Greedy initialization
 def create_greedy_chromosome(graph, k, rng=None):
-    """Give each vertex the colour with the fewest already-coloured neighbours."""
+    """Return a chromosome that minimises immediate conflicts at each vertex.
+
+    Visit vertices in graph order unless rng is supplied. Ties favour the
+    lowest colour, and the chromosome is returned in graph order either way.
+    """
     if type(k) is not int or k < 1:
         raise ValueError("Colour limit must be a positive integer.")
 
@@ -68,9 +72,11 @@ def create_greedy_chromosome(graph, k, rng=None):
         neighbour_counts = {}
         for neighbour in graph.adjacency[vertex]:
             colour = chromosome[neighbour]
+            # Zero marks an uncoloured vertex, so it cannot cause a conflict yet.
             if colour != 0:
                 neighbour_counts[colour] = neighbour_counts.get(colour, 0) + 1
 
+        # Stop at the first conflict-free colour; the strict < keeps ties on the lowest colour.
         best_colour = 1
         fewest_conflicts = neighbour_counts.get(best_colour, 0)
         for colour in range(2, k + 1):
@@ -86,7 +92,7 @@ def create_greedy_chromosome(graph, k, rng=None):
 
 # Fitness and parent selection
 def evaluate_fitness(graph, population):
-    """Return conflict counts in population order. Lower is better."""
+    """Return one edge-conflict count per chromosome in population order."""
     scores = []
     for chromosome in population:
         scores.append(count_conflicts(graph, chromosome))
@@ -96,6 +102,8 @@ def evaluate_fitness(graph, population):
 def select_parent(population, scores, rng, method="tournament", *, tournament_size=2):
     """Return a parent index using tournament, roulette, or rank selection.
 
+    Scores must align with the population, and fewer conflicts means better
+    fitness. Use the supplied rng for all draws.
     Tournament selection draws tournament_size candidates with replacement.
     The lowest score wins, with ties going to the first drawn candidate.
     Tournament size applies only to tournament selection.
@@ -122,17 +130,19 @@ def select_parent(population, scores, rng, method="tournament", *, tournament_si
 
 
 def _select_roulette(scores, rng):
-    """Draw with weights of 1 / (1 + conflicts)."""
+    """Draw a parent index with inverse-conflict weights."""
     weights = []
     for score in scores:
+        # The offset gives a zero-conflict chromosome a finite weight.
         weights.append(1 / (1 + score))
     return rng.choices(range(len(scores)), weights=weights)[0]
 
 
 def _select_by_rank(scores, rng):
-    """Draw by rank, giving equal scores equal weights."""
+    """Draw a parent index by rank, giving equal scores equal weights."""
     weights_by_score = {}
     for position, score in enumerate(sorted(scores)):
+        # Tied scores share the weight of their first sorted position.
         if score not in weights_by_score:
             weights_by_score[score] = len(scores) - position
 
@@ -144,7 +154,10 @@ def _select_by_rank(scores, rng):
 
 # Population statistics
 def population_statistics(scores):
-    """Return best, worst, and average fitness, or None values for empty scores."""
+    """Return best (lowest), worst (highest), and mean conflict counts.
+
+    Each statistic is None when scores is empty.
+    """
     if not scores:
         return {"best": None, "worst": None, "average": None}
     return {"best": min(scores), "worst": max(scores), "average": sum(scores) / len(scores)}
@@ -167,7 +180,10 @@ def population_diversity(population):
 
 # Results across runs
 def lowest_unsuccessful_conflicts(results):
-    """Return the lowest recorded conflict count among unsuccessful runs."""
+    """Return the lowest conflict count among comparable unsuccessful runs.
+
+    Ignore unavailable counts and return None if no eligible count exists.
+    """
     lowest = None
     for result in results:
         if is_success(result) or result.conflicts is None:
