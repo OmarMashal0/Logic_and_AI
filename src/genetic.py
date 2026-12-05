@@ -196,3 +196,172 @@ def lowest_unsuccessful_conflicts(results):
 # ========================================
 # Eyad's Part - GA Part 2
 # ========================================
+
+from math import isfinite
+from random import Random
+from time import perf_counter
+
+from .models import SolverResult
+
+
+def crossover(parent_a, parent_b, crossover_rate, rng):
+    """Return two independent children using single-point crossover."""
+    if len(parent_a) > 1 and rng.random() < crossover_rate:
+        split = rng.randrange(1, len(parent_a))
+        return parent_a[:split] + parent_b[split:], parent_b[:split] + parent_a[split:]
+    return parent_a.copy(), parent_b.copy()
+
+
+def mutate(chromosome, k, mutation_rate, rng):
+    """Mutate a child in place by choosing a different colour per selected gene."""
+    if k == 1 or mutation_rate == 0:
+        return
+    for vertex, colour in enumerate(chromosome):
+        if rng.random() < mutation_rate:
+            new_colour = rng.randint(1, k - 1)
+            # Skip the current colour without changing the other probabilities.
+            if new_colour >= colour:
+                new_colour += 1
+            chromosome[vertex] = new_colour
+
+
+def create_next_generation(population, scores, settings, rng, *, stop=None):
+    """Build the next population, returning partial children if stopped."""
+    population_size = settings["population_size"]
+    children = []
+    while len(children) < population_size:
+        if stop is not None and stop():
+            break
+        parents = []
+        for _ in range(2):
+            index = select_parent(
+                population, scores, rng, method=settings["selection_method"],
+                tournament_size=settings["tournament_size"],
+            )
+            parents.append(population[index])
+        for child in crossover(parents[0], parents[1], settings["crossover_rate"], rng):
+            mutate(child, settings["k"], settings["mutation_rate"], rng)
+            children.append(child)
+            if len(children) == population_size:
+                break
+    return children
+
+
+def _validate_run_settings(settings):
+    """Raise ValueError for out-of-range or unsupported GA settings."""
+    for key in ("k", "population_size", "max_generations", "tournament_size"):
+        if type(settings[key]) is not int or settings[key] < 1:
+            raise ValueError(f"{key} must be a positive integer.")
+    for key in ("crossover_rate", "mutation_rate"):
+        rate = settings[key]
+        if type(rate) not in (int, float) or not 0 <= rate <= 1:
+            raise ValueError(f"{key} must be between 0 and 1.")
+    seconds = settings["time_limit_s"]
+    if type(seconds) not in (int, float) or not isfinite(seconds) or seconds <= 0:
+        raise ValueError("Time limit must be positive, finite seconds.")
+    greedy_count = settings["greedy_count"]
+    if type(greedy_count) is not int or not 0 <= greedy_count <= settings["population_size"]:
+        raise ValueError("Greedy count must be between zero and the population size.")
+    if settings["selection_method"] not in ("tournament", "roulette", "rank"):
+        raise ValueError("Selection method must be tournament, roulette, or rank.")
+    if type(settings["seed"]) is not int:
+        raise ValueError("Random seed must be an integer.")
+
+
+def solve(graph, settings, *, should_cancel=None):
+    """Return the best result and history for a fixed colour target.
+
+    History starts at generation 0 and includes each fully scored population.
+    """
+    _validate_run_settings(settings)
+    k = settings["k"]
+    population_size = settings["population_size"]
+    rng = Random(settings["seed"])
+    started = perf_counter()
+    deadline = started + settings["time_limit_s"]
+    stopped = None
+
+    def stop_reason():
+        """Remember the first cancellation or time-limit signal."""
+        nonlocal stopped
+        if stopped is None:
+            if should_cancel is not None and should_cancel():
+                stopped = "cancelled"
+            elif perf_counter() >= deadline:
+                stopped = "time_limit"
+        return stopped
+
+    history = []
+    best_colouring = best_conflicts = None
+    generation = 0
+    reason = stop_reason()
+    if reason is None:
+        population = create_initial_population(
+            graph, k, population_size, rng, greedy_count=settings["greedy_count"],
+        )
+    while reason is None:
+        scores = []
+        for chromosome in population:
+            reason = stop_reason()
+            if reason is not None:
+                break
+            conflicts = evaluate_fitness(graph, [chromosome])[0]
+            scores.append(conflicts)
+            if best_conflicts is None or conflicts < best_conflicts:
+                best_colouring = tuple(chromosome)
+                best_conflicts = conflicts
+
+        if len(scores) == population_size:
+            history.append({
+                "generation": generation,
+                "elapsed_ms": (perf_counter() - started) * 1000,
+                **population_statistics(scores),
+                "diversity": population_diversity(population),
+                "best_conflicts": best_conflicts,
+            })
+        if best_conflicts == 0:
+            reason = "solution_found"
+        elif reason is None:
+            reason = stop_reason()
+            if reason is None and generation == settings["max_generations"]:
+                reason = "generation_limit"
+        if reason is not None:
+            break
+
+        population = create_next_generation(population, scores, settings, rng, stop=stop_reason)
+        if len(population) < population_size:
+            reason = stop_reason()
+            break
+        generation += 1
+
+    parameters = (
+        "population_size", "greedy_count", "selection_method", "tournament_size",
+        "crossover_rate", "mutation_rate", "max_generations",
+    )
+    result = SolverResult(
+        algorithm="ga", goal="fixed_k", target_k=k, colouring=best_colouring,
+        valid=best_conflicts == 0,
+        colours_used=None if best_colouring is None else len(set(best_colouring)),
+        conflicts=best_conflicts, elapsed_ms=(perf_counter() - started) * 1000,
+        recursive_calls=0, assignments=0, backtracks=0, termination_reason=reason,
+        targets_tested=(k,) if best_colouring is not None else (),
+        time_limit_s=settings["time_limit_s"],
+        generations_completed=max(0, len(history) - 1), seed=settings["seed"],
+        parameters=tuple((key, settings[key]) for key in parameters),
+    )
+    return result, history
+
+
+def run_repeated(graph, settings, seeds, *, should_cancel=None):
+    """Return results and histories in seed order, plus the lowest failed score."""
+    results = []
+    histories = []
+    for seed in seeds:
+        if should_cancel is not None and should_cancel():
+            break
+        result, history = solve(graph, {**settings, "seed": seed}, should_cancel=should_cancel)
+        results.append(result)
+        histories.append(history)
+        if result.termination_reason == "cancelled":
+            break
+    return results, histories, lowest_unsuccessful_conflicts(results)
