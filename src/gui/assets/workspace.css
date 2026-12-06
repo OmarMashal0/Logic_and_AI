@@ -44,7 +44,7 @@
     background: transparent;
 }
 .st-key-graph_heading {
-    max-width: calc(100% - 15rem);
+    max-width: max(6rem, calc(100% - 12rem));
 }
 .st-key-appearance {
     position: fixed; top: 1rem; right: 1.25rem;

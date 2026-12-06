@@ -22,7 +22,7 @@ def _clear_result():
 
 def _invalidate_graph():
     """Clear old graph checks and results after an edit."""
-    st.session_state.pop("parsed_graph", None)
+    st.session_state.pop("graph_preview", None)
     st.session_state.pop("input_error", None)
     _clear_result()
 
@@ -52,8 +52,19 @@ def parse_current_input():
     return parse_dimacs((DATA / name).read_bytes(), name)
 
 
+# Ziad Mostafa - 257403 - MA Part 1 | Reuse the preview for graph details and Run
+def _graph_preview():
+    """Return the parsed graph or error until a graph input changes."""
+    if "graph_preview" not in st.session_state:
+        try:
+            st.session_state["graph_preview"] = (parse_current_input(), None)
+        except (ValueError, OSError) as exc:
+            st.session_state["graph_preview"] = (None, str(exc))
+    return st.session_state["graph_preview"]
+
+
 def render_graph_input(disabled: bool = False, settings_renderer=None):
-    """Show graph input and return the last valid graph."""
+    """Show graph input and return the preview for the current valid input."""
     st.html('<div class="section-heading"><strong>Graph</strong></div>')
     source = st.segmented_control("Input source", ("Manual input", "Upload DIMACS file", "Benchmark"),
                       format_func={"Manual input": "Manual", "Upload DIMACS file": "Upload", "Benchmark": "Dataset"}.get,
@@ -94,7 +105,7 @@ def render_graph_input(disabled: bool = False, settings_renderer=None):
     st.button("Reset graph", key="reset_graph", on_click=_reset, disabled=disabled)
     if st.session_state.get("input_error"):
         st.error(st.session_state["input_error"])
-    parsed = st.session_state.get("parsed_graph")
+    parsed, _ = _graph_preview()
     if parsed is not None:
         graph = parsed.graph
         isolated = sum(not neighbours for neighbours in graph.adjacency)
@@ -137,7 +148,7 @@ def _render_result(graph, result):
         if result.goal == "minimum":
             st.write("Proved lower bound:", result.lower_bound)
             st.write("Feasible upper bound:", result.upper_bound)
-        st.caption(f"Assignments: {result.assignments:,} ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Backtracks: {result.backtracks:,}")
+        st.caption(f"Assignments: {result.assignments:,} | Backtracks: {result.backtracks:,}")
         st.caption("Targets tested: " + ", ".join(map(str, result.targets_tested)))
         st.caption(f"Conflicts: {result.conflicts if result.conflicts is not None else 'unavailable'}")
         st.caption("Run history resets when input/settings change. Repeated exact runs measure timing variation.")
@@ -158,7 +169,7 @@ def render_graph_panel(parsed=None, result=None, graph_renderer=None):
             with st.container(gap="xxsmall", key="graph_heading"):
                 st.subheader("Graph view", anchor=False, width="content")
                 if parsed is None:
-                    st.caption("The graph will appear here. Enter and validate a graph to begin.")
+                    st.caption("Enter a valid graph to preview it.")
                 elif graph_renderer is None:
                     st.caption(f"{parsed.graph.vertex_count} vertices | {len(parsed.graph.edges)} edges")
                     st.caption("The graph will appear here.")
@@ -182,7 +193,7 @@ def _poll_job():
     if job is None:
         return
     if job.done.is_set():
-        progress, result, error = job.snapshot()
+        _, result, error = job.snapshot()
         st.session_state.pop("job", None)
         if error is not None:
             st.session_state["run_error"] = error
@@ -223,7 +234,7 @@ def _poll_job():
 
 def _render_backtracking_goal(running):
     """Show the Backtracking goal and its conditional colour target."""
-    st.session_state.setdefault("goal", "Find minimum colours")
+    st.session_state["goal"] = st.session_state.get("goal", "Find minimum colours")
     goal_label = st.segmented_control(
         "Goal", ("Find minimum colours", "Find a colouring with k colours"),
         format_func={"Find minimum colours": "Minimum colours",
@@ -241,18 +252,20 @@ def _render_backtracking_goal(running):
 
 def _render_backtracking_limits(disabled):
     """Show the optional Backtracking search limits."""
+    st.session_state["seconds"] = st.session_state.get("seconds", 30.0)
+    st.session_state["calls"] = st.session_state.get("calls", 0)
     limits = st.columns(2, gap="small")
     seconds = limits[0].number_input(
         "Time limit (seconds)", min_value=0.01, max_value=300.0,
-        value=30.0, step=1.0, key="seconds", disabled=disabled, on_change=_clear_result)
+        step=1.0, key="seconds", disabled=disabled, on_change=_clear_result)
     calls = limits[1].number_input(
-        "Recursive call limit", min_value=0, value=0, step=1000, key="calls",
+        "Recursive call limit", min_value=0, step=1000, key="calls",
         disabled=disabled, on_change=_clear_result)
     st.caption("0 calls means no call limit. The time limit covers the whole search.")
     return seconds, int(calls) or None
 
 
-# Eyad - 260727 - GA Part 2 | Algorithm selection and GA controls. Codex assisted.
+# Eyad - 260727 - GA Part 2 | Algorithm selection and GA controls.
 def _render_algorithm_settings(running):
     """Return the chosen algorithm, validated settings and requested run count.
 
@@ -296,7 +309,8 @@ def _render_algorithm_settings(running):
         with st.expander("Genetic Algorithm (GA)", expanded=algorithm == "ga"):
             if algorithm == "ga":
                 ga_settings = render_ga_settings(disabled=running, show_title=False)
-                runs = st.number_input("Repeated runs", min_value=1, value=1, step=1,
+                st.session_state["ga_runs"] = st.session_state.get("ga_runs", 1)
+                runs = st.number_input("Repeated runs", min_value=1, step=1,
                                        key="ga_runs", disabled=running)
         render_ma_settings()
     if algorithm == "ma":
@@ -306,7 +320,7 @@ def _render_algorithm_settings(running):
     return algorithm, SolverSettings(goal, k, seconds, calls), 1
 
 
-def render_backtracking_page(graph_renderer=None):
+def render_workspace_page(graph_renderer=None):
     """Show controls on the left and the graph on the right."""
     st.set_page_config(page_title="Graph Colouring Solver", layout="wide")
     apply_workspace_style()
@@ -330,16 +344,17 @@ def render_backtracking_page(graph_renderer=None):
                 _poll_job()
             if st.session_state.get("run_error"):
                 st.error(st.session_state["run_error"])
-            if "result" in st.session_state:
+            graph_result = st.session_state.get("result")
+            if graph_result is not None:
                 st.html('<div class="section-heading"><strong>Result</strong></div>')
-                _render_result(st.session_state["result_graph"], st.session_state["result"])
+                _render_result(st.session_state["result_graph"], graph_result)
             if ("ga_batch" in st.session_state
                     and st.session_state["ga_run_config"] != (settings, runs)):
                 st.session_state.pop("ga_batch")
                 st.session_state.pop("ga_run_config")
             if "ga_batch" in st.session_state:
                 st.html('<div class="section-heading"><strong>Result</strong></div>')
-                render_ga_results(st.session_state["ga_batch"], runs)
+                graph_result = render_ga_results(st.session_state["ga_batch"], runs)
             # Eyad - 260727 - GA Part 2 | Run and worker startup
             with st.container(key="run_action"):
                 if st.button("Run solver", key="run_solver", type="primary", width="stretch",
@@ -348,17 +363,16 @@ def render_backtracking_page(graph_renderer=None):
                     st.session_state.pop("ga_batch", None)
                     st.session_state.pop("ga_run_config", None)
                     st.session_state.pop("run_error", None)
-                    try:
-                        parsed = parse_current_input()
-                        st.session_state["parsed_graph"] = parsed
-                        st.session_state.pop("input_error", None)
-                    except (ValueError, OSError) as exc:
-                        st.session_state["input_error"] = str(exc)
+                    parsed, error = _graph_preview()
+                    if parsed is None:
+                        st.session_state["input_error"] = error
                         st.rerun()
+                    st.session_state.pop("input_error", None)
                     job = SearchJob(parsed.graph, settings, algorithm=algorithm, runs=runs)
                     st.session_state["job"] = job
                     job.start()
                     st.rerun()
         with workspace:
-            render_graph_panel(parsed, st.session_state.get("result"), graph_renderer)
+            # Ziad Mostafa - 257403 - MA Part 1 | Supply the graph and current colouring
+            render_graph_panel(parsed, graph_result, graph_renderer)
     enable_workspace_resize()
