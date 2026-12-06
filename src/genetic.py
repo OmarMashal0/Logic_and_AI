@@ -232,7 +232,10 @@ def create_next_generation(population, scores, settings, rng, *, stop=None):
         parents = []
         for _ in range(2):
             index = select_parent(
-                population, scores, rng, method=settings["selection_method"],
+                population,
+                scores,
+                rng,
+                method=settings["selection_method"],
                 tournament_size=settings["tournament_size"],
             )
             parents.append(population[index])
@@ -387,8 +390,12 @@ def run_repeated(graph, settings, seeds, *, should_cancel=None, on_progress=None
             def report(generation, best_conflicts, row):
                 on_progress(run_number, generation, best_conflicts, row)
 
-        result, history = solve(graph, {**settings, "seed": seed},
-                                should_cancel=should_cancel, on_progress=report)
+        result, history = solve(
+            graph,
+            {**settings, "seed": seed},
+            should_cancel=should_cancel,
+            on_progress=report,
+        )
         results.append(result)
         histories.append(history)
         if result.termination_reason == "cancelled":

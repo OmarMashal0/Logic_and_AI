@@ -65,9 +65,13 @@ class SearchJob:
             # Eyad - 260727 - GA Part 2 | Background execution and repeated runs
             if self.algorithm == "ga":
                 seed = self.settings["seed"]
-                result = run_repeated(self.graph, self.settings, range(seed, seed + self.runs),
-                                      should_cancel=self._cancel.is_set,
-                                      on_progress=self._on_ga_progress)
+                result = run_repeated(
+                    self.graph,
+                    self.settings,
+                    range(seed, seed + self.runs),
+                    should_cancel=self._cancel.is_set,
+                    on_progress=self._on_ga_progress,
+                )
             else:
                 result = solve(self.graph, self.settings, self._on_progress, self._cancel.is_set)
             with self._lock:
