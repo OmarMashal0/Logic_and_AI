@@ -44,7 +44,9 @@ def render_graph(graph: Graph, result: SolverResult | None = None) -> None:
         f'<path d="{" ".join(edges)}" stroke="{palette["muted"]}" opacity="{opacity}"/>',
         f'<path d="{" ".join(conflicts)}" stroke="{conflict_colour}" stroke-width="2"/>',
     ]
-    radius = max(1, min(16, 680 // n))
+    # Leave space between neighbours on the ring as the vertex count grows.
+    radius = min(22.4, 650 / n)
+    outline = min(0.8, radius * 0.06)
     for i, ((x, y), label) in enumerate(zip(positions, graph.display_labels)):
         fill = palette["surface"]
         title = f"Vertex {label}"
@@ -53,14 +55,14 @@ def render_graph(graph: Graph, result: SolverResult | None = None) -> None:
             fill = f"hsl({colour * 137.508 % 360:.2f}, 62%, 68%)"
             title += f", colour {colour}"
         drawing.append(
-            f'<circle cx="{x}" cy="{y}" r="{radius}" fill="{fill}" stroke="{palette["text"]}" '
-            f'stroke-width="0.8"><title>{title}</title></circle>'
+            f'<circle cx="{x}" cy="{y}" r="{radius:.2f}" fill="{fill}" stroke="{palette["text"]}" '
+            f'stroke-width="{outline:.2f}"><title>{title}</title></circle>'
         )
         if n <= 32:
             text_colour = palette["text"] if colouring is None else "#17253B"
             drawing.append(
                 f'<text x="{x}" y="{y}" fill="{text_colour}" text-anchor="middle" '
-                f'dominant-baseline="central" font-size="12" pointer-events="none">{label}</text>'
+                f'dominant-baseline="central" font-size="{radius * 0.75:.2f}" pointer-events="none">{label}</text>'
             )
 
     edge_label = "conflicting edge" if len(conflicts) == 1 else "conflicting edges"
