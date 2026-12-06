@@ -1,5 +1,3 @@
-# GA Settings
-
 # Nada - 256484 - GA Part 1
 
 """Render GA controls and validate the settings passed to the runner.
@@ -13,7 +11,7 @@ from math import isfinite
 import streamlit as st
 
 
-# Default settings and presets
+# Nada - 256484 - GA Part 1 | Defaults and presets
 PRESETS = {
     "Quick Run": {"population_size": 30, "max_generations": 100, "time_limit_s": 10.0},
     "Balanced": {"population_size": 100, "max_generations": 500, "time_limit_s": 30.0},
@@ -41,7 +39,6 @@ SELECTION_LABELS = {
 }
 
 
-# Preset and reset callbacks
 def _apply_preset():
     """Apply the preset's population size, maximum generations, and time limit."""
     preset = st.session_state["ga_preset"]
@@ -61,12 +58,13 @@ def _restore_defaults():
         st.session_state[f"ga_{field}"] = value
 
 
-def _render_heading(disabled):
-    """Render the GA title, parameter help, and Restore defaults action."""
-    with st.container(horizontal=True, horizontal_alignment="distribute",
+def _render_heading(disabled, show_title):
+    """Render the parameter actions and optional standalone title."""
+    with st.container(horizontal=True, horizontal_alignment="distribute" if show_title else "right",
                       vertical_alignment="center", gap="small"):
-        st.html('<div class="section-heading"><strong>Genetic Algorithm (GA)</strong></div>',
-                width="content")
+        if show_title:
+            st.html('<div class="section-heading"><strong>Genetic Algorithm (GA)</strong></div>',
+                    width="content")
         with st.container(horizontal=True, horizontal_alignment="right",
                           vertical_alignment="center", width="content", gap="small"):
             st.button("Restore defaults", key="ga_restore_defaults",
@@ -88,7 +86,7 @@ def _render_heading(disabled):
                 )
 
 
-# Search parameters
+# Nada - 256484 - GA Part 1 | Run and population settings
 def _render_search_parameters(disabled):
     """Render search controls and return their values for validation."""
     left, right = st.columns(2, gap="small")
@@ -135,9 +133,8 @@ def _render_search_parameters(disabled):
     }
 
 
-# Population and selection settings
 def _render_population_settings(population_size, disabled):
-    """Return the backend selection name, tournament size, and greedy chromosome count."""
+    """Return the selection method, tournament size and effective greedy count."""
     with st.expander("Population & Selection"):
         left, right = st.columns(2, gap="small")
         method = left.selectbox(
@@ -174,12 +171,11 @@ def _render_population_settings(population_size, disabled):
     }
 
 
-# Parameter validation
+# Nada - 256484 - GA Part 1 | Settings validation and rendering
 def validate_ga_settings(settings):
     """Raise ValueError for invalid values in a complete GA configuration.
 
-    Check numeric bounds, the backend selection name, and whether the greedy
-    count fits the current population size.
+    Match the GA solver's input bounds and use labels from this form.
     """
     positive_integers = {
         "k": "Colour target", "population_size": "Population size",
@@ -207,13 +203,12 @@ def validate_ga_settings(settings):
         raise ValueError("Random seed must be an integer.")
 
 
-# Settings renderer
-def render_ga_settings(disabled=False):
+def render_ga_settings(disabled=False, *, show_title=True):
     """Return validated GA settings, or display an error and return None.
 
-    Set disabled while a job is running to lock edits. The caller should use
-    seed for the run's random generator, pass greedy_count to population
-    creation, and pass selection_method as method to parent selection.
+    The worker passes this dictionary to the GA runner, using seed for the
+    first run. The form translates the initialisation choice into greedy_count.
+    Hide the title when the caller provides an expander heading.
     """
     for field, value in DEFAULTS.items():
         st.session_state.setdefault(f"ga_{field}", value)
@@ -222,7 +217,7 @@ def render_ga_settings(disabled=False):
     for key in ("ga_tournament_size", "ga_greedy_count"):
         st.session_state[key] = st.session_state[key]
 
-    _render_heading(disabled)
+    _render_heading(disabled, show_title)
     settings = _render_search_parameters(disabled)
     settings.update(_render_population_settings(settings["population_size"], disabled))
     try:

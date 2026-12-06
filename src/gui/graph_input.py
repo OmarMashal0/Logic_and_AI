@@ -1,4 +1,4 @@
-"""Graph input and backtracking controls."""
+"""Render graph input and coordinate solver jobs in the Streamlit workspace."""
 from pathlib import Path
 import streamlit as st
 from ..graph_io import parse_manual, parse_dimacs, validate_colouring, to_dimacs
@@ -7,13 +7,16 @@ from ..reporting import result_json, result_csv, summarize_results
 from .search_job import SearchJob
 from .layout import apply_workspace_style, enable_workspace_resize
 from .theme import DEFAULT_THEME, apply_theme
+from .ga_settings import DEFAULTS as GA_DEFAULTS, render_ga_settings
+from .ma_settings import render_ma_settings
+from .results_view import render_ga_history, render_ga_results
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 
 
 def _clear_result():
     """Clear old results."""
-    for key in ("result", "result_graph", "history"):
+    for key in ("result", "result_graph", "history", "ga_batch", "ga_run_config", "run_error"):
         st.session_state.pop(key, None)
 
 
@@ -66,8 +69,6 @@ def render_graph_input(disabled: bool = False, settings_renderer=None):
                                 on_change=_invalidate_graph)
             base = st.session_state.get("label_base", 1)
             st.caption(f"Vertex numbers: {base} to {n + base - 1}.")
-            if settings_renderer is not None:
-                settings_renderer()
         with edges_panel:
             text = st.text_area("Edges", height=240, value="1 2\n2 3\n3 1\n3 4", key="edge_text",
                                 disabled=disabled, on_change=_invalidate_graph)
@@ -81,8 +82,9 @@ def render_graph_input(disabled: bool = False, settings_renderer=None):
     else:
         selected = st.selectbox("Graph", sorted(p.name for p in DATA.glob("*.col")),
                                 key="benchmark", disabled=disabled, on_change=_invalidate_graph)
-    if source != "Manual input" and settings_renderer is not None:
-        settings_renderer()
+    if settings_renderer is not None:
+        with st.container(key="search_section", gap="xxsmall"):
+            settings_renderer()
     st.session_state["input_candidate"] = (
         source, int(n) if source == "Manual input" else None,
         text if source == "Manual input" else None,
@@ -168,60 +170,140 @@ def render_graph_panel(parsed=None, result=None, graph_renderer=None):
                 graph_renderer(parsed.graph, result)
 
 
+# Eyad - 260727 - GA Part 2 | GA progress, results and cancellation
 @st.fragment(run_every=0.2)
 def _poll_job():
-    """Read worker updates and handle Stop."""
+    """Poll the worker, render live updates and signal cancellation on Stop.
+
+    Publish completed results to session state and rerun the page to unlock
+    the inputs. GA charts use a snapshot of the active run's scored history.
+    """
     job = st.session_state.get("job")
     if job is None:
         return
     if job.done.is_set():
-        # Read the final result only after the worker finishes.
         progress, result, error = job.snapshot()
         st.session_state.pop("job", None)
         if error is not None:
             st.session_state["run_error"] = error
+        elif job.algorithm == "ga":
+            st.session_state["ga_batch"] = result
+            st.session_state["ga_run_config"] = (job.settings, job.runs)
         else:
             st.session_state["result"] = result
             st.session_state["result_graph"] = job.graph
             st.session_state.setdefault("history", []).append(result)
         st.rerun()
     progress, _, _ = job.snapshot()
-    st.info("Searching. You can stop the run at any time.")
-    if progress:
-        st.write(f"Testing {progress.target_k} colours; {progress.recursive_calls:,} recursive calls; {progress.elapsed_ms / 1000:.2f} seconds.")
-    if st.button("Stop", key="stop_solver"):
+    history = []
+    if job.algorithm == "ga":
+        run, generation, best, history = progress or (0, None, None, [])
+        status = "Stopping…" if job.stopping else "Running GA"
+        st.info(f"{status} · {job.elapsed_s:.2f} s elapsed")
+        if run:
+            current = "Initialising population" if generation is None else f"Generation {generation}"
+            conflicts = "Pending" if best is None else str(best)
+            st.caption(f"Run {run}/{job.runs} · {current} · Best conflicts: {conflicts}")
+        generations = max(0, len(history) - 1)
+        run_fraction = generations / job.settings["max_generations"]
+        fraction = (max(0, run - 1) + run_fraction) / job.runs
+        st.progress(fraction, text="Progress through the configured generation budget")
+    else:
+        st.info("Searching. You can stop the run at any time.")
+        if progress:
+            st.write(f"Testing {progress.target_k} colours; {progress.recursive_calls:,} recursive calls; {progress.elapsed_ms / 1000:.2f} seconds.")
+    if st.button("Stop", key="stop_solver", disabled=job.stopping):
         job.cancel()
+    if job.stopping and job.algorithm != "ga":
         st.info("Stopping...")
+    # Nada - 256484 - GA Part 1 | Ongoing verification of live chart updates
+    if history:
+        render_ga_history(history)
 
 
-def render_search_settings(running=False):
-    """Show the goal and optional search limits."""
-    st.html('<div class="section-heading"><strong>Search</strong></div>')
+def _render_backtracking_goal(running):
+    """Show the Backtracking goal and its conditional colour target."""
+    st.session_state.setdefault("goal", "Find minimum colours")
     goal_label = st.segmented_control(
         "Goal", ("Find minimum colours", "Find a colouring with k colours"),
         format_func={"Find minimum colours": "Minimum colours",
                      "Find a colouring with k colours": "Fixed colour target"}.get,
-        default="Find minimum colours", required=True, width="stretch", key="goal", disabled=running, on_change=_clear_result)
+        required=True, width="stretch", key="goal", disabled=running, on_change=_clear_result)
     goal = "minimum" if goal_label == "Find minimum colours" else "fixed_k"
+    st.session_state["target_k"] = st.session_state.get("target_k", 3)
     k = None
     if goal == "fixed_k":
         k = st.number_input("Colour target (k)", min_value=1, max_value=MAX_VERTICES,
-                            value=3, step=1, key="target_k", disabled=running,
+                            step=1, key="target_k", disabled=running,
                             on_change=_clear_result)
-    with st.expander("Advanced settings"):
+    return goal, int(k) if k is not None else None
+
+
+def _render_backtracking_limits(disabled):
+    """Show the optional Backtracking search limits."""
+    limits = st.columns(2, gap="small")
+    seconds = limits[0].number_input(
+        "Time limit (seconds)", min_value=0.01, max_value=300.0,
+        value=30.0, step=1.0, key="seconds", disabled=disabled, on_change=_clear_result)
+    calls = limits[1].number_input(
+        "Recursive call limit", min_value=0, value=0, step=1000, key="calls",
+        disabled=disabled, on_change=_clear_result)
+    st.caption("0 calls means no call limit. The time limit covers the whole search.")
+    return seconds, int(calls) or None
+
+
+# Eyad - 260727 - GA Part 2 | Algorithm selection and GA controls. Codex assisted.
+def _render_algorithm_settings(running):
+    """Return the chosen algorithm, validated settings and requested run count.
+
+    Settings are None for MA or an invalid GA configuration. Keep hidden
+    widget values in session state so switching algorithms preserves edits.
+    """
+    st.html('<div class="section-heading"><strong>Search</strong></div>')
+    labels = {"backtracking": "BT", "ga": "GA", "ma": "MA"}
+    algorithm = st.segmented_control(
+        "Algorithm", tuple(labels), format_func=labels.get, default="backtracking",
+        required=True, width="stretch", key="algorithm", disabled=running,
+        on_change=_clear_result,
+    )
+    if algorithm == "backtracking":
+        goal, k = _render_backtracking_goal(running)
+    else:
+        # Keep the BT goal while its widgets are hidden.
+        for key in ("goal", "target_k"):
+            if key in st.session_state:
+                st.session_state[key] = st.session_state[key]
+        goal_text = "Fixed colour target" if algorithm == "ga" else "MA execution is unavailable."
+        st.markdown(f"**Goal**  \n{goal_text}")
+
+    if algorithm != "ga":
+        # Preserve hidden GA widget values without validating another solver's settings.
+        for field in (*GA_DEFAULTS, "runs"):
+            key = f"ga_{field}"
+            if key in st.session_state:
+                st.session_state[key] = st.session_state[key]
+
+    with st.expander("Advanced settings", expanded=algorithm != "ma",
+                     key=f"advanced_settings_{algorithm}"):
         if st.session_state.get("input_source", "Manual input") == "Manual input":
             st.segmented_control("Vertex numbering", (1, 0), default=1,
                                  required=True, key="label_base", disabled=running,
                                  on_change=_invalidate_graph)
-        limits = st.columns(2, gap="small")
-        seconds = limits[0].number_input(
-            "Time limit (seconds)", min_value=0.01, max_value=300.0,
-            value=30.0, step=1.0, key="seconds", disabled=running, on_change=_clear_result)
-        calls = limits[1].number_input(
-            "Recursive call limit", min_value=0, value=0, step=1000, key="calls",
-            disabled=running, on_change=_clear_result)
-        st.caption("0 calls means no call limit. The time limit covers the whole search.")
-    return SolverSettings(goal, int(k) if k is not None else None, seconds, int(calls) or None)
+        elif "label_base" in st.session_state:
+            st.session_state["label_base"] = st.session_state["label_base"]
+        with st.expander("Backtracking (BT)", expanded=algorithm == "backtracking"):
+            seconds, calls = _render_backtracking_limits(running or algorithm != "backtracking")
+        with st.expander("Genetic Algorithm (GA)", expanded=algorithm == "ga"):
+            if algorithm == "ga":
+                ga_settings = render_ga_settings(disabled=running, show_title=False)
+                runs = st.number_input("Repeated runs", min_value=1, value=1, step=1,
+                                       key="ga_runs", disabled=running)
+        render_ma_settings()
+    if algorithm == "ma":
+        return algorithm, None, 1
+    if algorithm == "ga":
+        return algorithm, ga_settings, runs
+    return algorithm, SolverSettings(goal, k, seconds, calls), 1
 
 
 def render_backtracking_page(graph_renderer=None):
@@ -234,13 +316,14 @@ def render_backtracking_page(graph_renderer=None):
         controls, workspace = st.columns([45, 55], gap="small")
         with controls, st.container(border=False, key="controls_panel", gap="xxsmall"):
             with st.container(key="project_heading", gap="xxsmall"):
-                st.html('<div class="workbench-title"><strong>Graph Colouring</strong><span>Backtracking solver</span></div>')
+                st.html('<div class="workbench-title"><strong>Graph Colouring</strong><span>Solver</span></div>')
+            algorithm, runs = "backtracking", 1
             settings = None
 
             def search_controls():
-                """Read settings from beside the edge editor."""
-                nonlocal settings
-                settings = render_search_settings(running)
+                """Read settings across the full controls panel."""
+                nonlocal algorithm, settings, runs
+                algorithm, settings, runs = _render_algorithm_settings(running)
             with st.container(gap="xxsmall", key="graph_input_section"):
                 parsed = render_graph_input(running, settings_renderer=search_controls)
             if "job" in st.session_state:
@@ -250,10 +333,20 @@ def render_backtracking_page(graph_renderer=None):
             if "result" in st.session_state:
                 st.html('<div class="section-heading"><strong>Result</strong></div>')
                 _render_result(st.session_state["result_graph"], st.session_state["result"])
+            if ("ga_batch" in st.session_state
+                    and st.session_state["ga_run_config"] != (settings, runs)):
+                st.session_state.pop("ga_batch")
+                st.session_state.pop("ga_run_config")
+            if "ga_batch" in st.session_state:
+                st.html('<div class="section-heading"><strong>Result</strong></div>')
+                render_ga_results(st.session_state["ga_batch"], runs)
+            # Eyad - 260727 - GA Part 2 | Run and worker startup
             with st.container(key="run_action"):
                 if st.button("Run solver", key="run_solver", type="primary", width="stretch",
-                             disabled=running):
+                             disabled=running or settings is None):
                     st.session_state.pop("result", None)
+                    st.session_state.pop("ga_batch", None)
+                    st.session_state.pop("ga_run_config", None)
                     st.session_state.pop("run_error", None)
                     try:
                         parsed = parse_current_input()
@@ -262,7 +355,7 @@ def render_backtracking_page(graph_renderer=None):
                     except (ValueError, OSError) as exc:
                         st.session_state["input_error"] = str(exc)
                         st.rerun()
-                    job = SearchJob(parsed.graph, settings)
+                    job = SearchJob(parsed.graph, settings, algorithm=algorithm, runs=runs)
                     st.session_state["job"] = job
                     job.start()
                     st.rerun()

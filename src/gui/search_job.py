@@ -1,38 +1,75 @@
-"""Run the solver in a worker without calling Streamlit."""
+"""Run Backtracking or GA in a background thread so Streamlit can poll it."""
 from threading import Event, Lock, Thread
+from time import perf_counter
 from ..backtracking import solve
+from ..genetic import run_repeated
 from ..models import Graph, SolverSettings
 
 
 class SearchJob:
-    """One background search with a stop flag."""
+    """One solver job with a shared cancellation event and locked snapshots."""
 
-    def __init__(self, graph: Graph, settings: SolverSettings):
-        """Store inputs and set up the worker."""
+    def __init__(self, graph: Graph, settings: SolverSettings | dict, *,
+                 algorithm="backtracking", runs=1):
+        """Accept Backtracking settings or a validated GA settings dictionary."""
         self.graph, self.settings = graph, settings
+        self.algorithm, self.runs = algorithm, runs
         self.done = Event()
         self._cancel = Event()
         self._lock = Lock()
         self._progress = self._result = self._error = None
+        self._ga_history = []
+        self._started = None
         self._thread = Thread(target=self._run, daemon=True, name="graph-search")
 
     def start(self):
         """Start the worker once."""
+        self._started = perf_counter()
         self._thread.start()
 
     def cancel(self):
-        """Ask the solver to stop."""
+        """Signal cancellation for the solver's next stop check."""
         self._cancel.set()
+
+    @property
+    def stopping(self):
+        """Return whether cancellation was requested."""
+        return self._cancel.is_set()
 
     def _on_progress(self, progress):
         """Store only the latest progress update."""
         with self._lock:
             self._progress = progress
 
+    # Eyad - 260727 - GA Part 2 | GA progress in the shared worker
+    @property
+    def elapsed_s(self):
+        """Return elapsed wall time since the worker started."""
+        return perf_counter() - self._started if self._started is not None else 0.0
+
+    def _on_ga_progress(self, run, generation, best_conflicts, row):
+        """Store the latest progress and append newly scored history rows.
+
+        Reset the live history when the batch moves to its next run.
+        """
+        with self._lock:
+            if self._progress is None or self._progress[0] != run:
+                self._ga_history.clear()
+            self._progress = (run, generation, best_conflicts)
+            if row is not None:
+                self._ga_history.append(row)
+
     def _run(self):
-        """Run the solver and store the result or error."""
+        """Run the configured solver and signal completion on result or error."""
         try:
-            result = solve(self.graph, self.settings, self._on_progress, self._cancel.is_set)
+            # Eyad - 260727 - GA Part 2 | Background execution and repeated runs
+            if self.algorithm == "ga":
+                seed = self.settings["seed"]
+                result = run_repeated(self.graph, self.settings, range(seed, seed + self.runs),
+                                      should_cancel=self._cancel.is_set,
+                                      on_progress=self._on_ga_progress)
+            else:
+                result = solve(self.graph, self.settings, self._on_progress, self._cancel.is_set)
             with self._lock:
                 self._result = result
         except Exception as exc:
@@ -42,6 +79,13 @@ class SearchJob:
             self.done.set()
 
     def snapshot(self):
-        """Read the progress, result and error under the lock."""
+        """Return progress, result and error under the lock.
+
+        GA progress includes a copy of the active run's history so rendering
+        can continue while the worker appends rows.
+        """
         with self._lock:
-            return self._progress, self._result, self._error
+            progress = self._progress
+            if self.algorithm == "ga" and progress is not None:
+                progress = (*progress, self._ga_history.copy())
+            return progress, self._result, self._error

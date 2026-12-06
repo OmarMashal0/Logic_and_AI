@@ -1,22 +1,19 @@
-# Genetic Algorithm (GA)
-# Nada - 256484 - Part 1
-# Eyad - 260727 - Part 2
-
-# ========================================
-# Nada's Part - GA Part 1
-# ========================================
-
-"""Provide GA population, fitness, selection, and reporting helpers.
+"""Fixed-target graph colouring with a genetic algorithm.
 
 Chromosome indices follow the graph's vertex order, with colours from 1 to k.
-The caller supplies the random generator so a run can be reproduced.
+Fitness is the number of conflicting edges. Lower scores are better.
 """
 
+from math import isfinite
+from random import Random
+from time import perf_counter
+
 from .graph_io import count_conflicts
+from .models import SolverResult
 from .reporting import is_success
 
 
-# Chromosomes and initial population
+# Nada - 256484 - GA Part 1 | Chromosome and population generation
 def create_random_chromosome(graph, k, rng):
     """Use rng to return one random colour in 1..k for every graph vertex."""
     if type(k) is not int or k < 1:
@@ -31,9 +28,8 @@ def create_random_chromosome(graph, k, rng):
 def create_initial_population(graph, k, population_size, rng, use_greedy=False, *, greedy_count=None):
     """Return population_size independent chromosomes using the supplied rng.
 
-    An explicit greedy_count, including zero, overrides use_greedy.
-    Otherwise use_greedy selects one greedy seed or none. Random chromosomes
-    fill the remaining slots.
+    An explicit greedy_count overrides use_greedy, which selects zero or one
+    greedy seed. Random chromosomes fill the remaining slots.
     """
     if type(population_size) is not int or population_size < 1:
         raise ValueError("Population size must be a positive integer.")
@@ -53,7 +49,6 @@ def create_initial_population(graph, k, population_size, rng, use_greedy=False, 
     return population
 
 
-# Greedy initialization
 def create_greedy_chromosome(graph, k, rng=None):
     """Return a chromosome that minimises immediate conflicts at each vertex.
 
@@ -76,7 +71,7 @@ def create_greedy_chromosome(graph, k, rng=None):
             if colour != 0:
                 neighbour_counts[colour] = neighbour_counts.get(colour, 0) + 1
 
-        # Stop at the first conflict-free colour; the strict < keeps ties on the lowest colour.
+        # Stop at the first conflict-free colour.
         best_colour = 1
         fewest_conflicts = neighbour_counts.get(best_colour, 0)
         for colour in range(2, k + 1):
@@ -90,7 +85,7 @@ def create_greedy_chromosome(graph, k, rng=None):
     return chromosome
 
 
-# Fitness and parent selection
+# Nada - 256484 - GA Part 1 | Fitness and parent selection
 def evaluate_fitness(graph, population):
     """Return one edge-conflict count per chromosome in population order."""
     scores = []
@@ -102,8 +97,7 @@ def evaluate_fitness(graph, population):
 def select_parent(population, scores, rng, method="tournament", *, tournament_size=2):
     """Return a parent index using tournament, roulette, or rank selection.
 
-    Scores must align with the population, and fewer conflicts means better
-    fitness. Use the supplied rng for all draws.
+    Scores must align with the population. Use the supplied rng for all draws.
     Tournament selection draws tournament_size candidates with replacement.
     The lowest score wins, with ties going to the first drawn candidate.
     Tournament size applies only to tournament selection.
@@ -152,7 +146,7 @@ def _select_by_rank(scores, rng):
     return rng.choices(range(len(scores)), weights=weights)[0]
 
 
-# Population statistics
+# Nada - 256484 - GA Part 1 | Population statistics and diversity
 def population_statistics(scores):
     """Return best (lowest), worst (highest), and mean conflict counts.
 
@@ -178,7 +172,7 @@ def population_diversity(population):
     return len(distinct) / len(population)
 
 
-# Results across runs
+# Nada - 256484 - GA Part 1 | Lowest unsuccessful conflict calculation
 def lowest_unsuccessful_conflicts(results):
     """Return the lowest conflict count among comparable unsuccessful runs.
 
@@ -193,19 +187,14 @@ def lowest_unsuccessful_conflicts(results):
     return lowest
 
 
-# ========================================
-# Eyad's Part - GA Part 2
-# ========================================
-
-from math import isfinite
-from random import Random
-from time import perf_counter
-
-from .models import SolverResult
-
+# Eyad - 260727 - GA Part 2 | Crossover, mutation and next-generation creation
 
 def crossover(parent_a, parent_b, crossover_rate, rng):
-    """Return two independent children using single-point crossover."""
+    """Return two independent children from equal-length parents.
+
+    Apply single-point crossover with the given probability. Copy the
+    parents if crossover is skipped or there is no interior split point.
+    """
     if len(parent_a) > 1 and rng.random() < crossover_rate:
         split = rng.randrange(1, len(parent_a))
         return parent_a[:split] + parent_b[split:], parent_b[:split] + parent_a[split:]
@@ -213,7 +202,11 @@ def crossover(parent_a, parent_b, crossover_rate, rng):
 
 
 def mutate(chromosome, k, mutation_rate, rng):
-    """Mutate a child in place by choosing a different colour per selected gene."""
+    """Mutate a child in place, applying mutation_rate to each vertex.
+
+    Choose uniformly among the other colours in 1..k. A single-colour
+    chromosome cannot mutate.
+    """
     if k == 1 or mutation_rate == 0:
         return
     for vertex, colour in enumerate(chromosome):
@@ -226,7 +219,11 @@ def mutate(chromosome, k, mutation_rate, rng):
 
 
 def create_next_generation(population, scores, settings, rng, *, stop=None):
-    """Build the next population, returning partial children if stopped."""
+    """Build a replacement population using the current chromosomes and scores.
+
+    Generate pairs of children and keep only one from the last pair if needed.
+    A truthy stop callback returns the children built so far.
+    """
     population_size = settings["population_size"]
     children = []
     while len(children) < population_size:
@@ -268,10 +265,21 @@ def _validate_run_settings(settings):
         raise ValueError("Random seed must be an integer.")
 
 
-def solve(graph, settings, *, should_cancel=None):
-    """Return the best result and history for a fixed colour target.
+# Eyad - 260727 - GA Part 2 | Evolution, termination and cancellation
+def solve(graph, settings, *, should_cancel=None, on_progress=None):
+    """Return a SolverResult and generation history for a fixed colour target.
 
-    History starts at generation 0 and includes each fully scored population.
+    Each row records runtime in milliseconds, fitness statistics, diversity
+    and the best conflict count seen so far. Rows describe fully scored
+    populations. The initial population is generation 0 and is excluded
+    from the generation limit and completed-generation count.
+
+    Check should_cancel and the deadline cooperatively. Initial population
+    creation runs to completion. A stop observed when a solution is found
+    takes priority, while the result retains the best chromosome scored.
+
+    Call on_progress with the generation index, best conflicts and an optional
+    new history row. All three values are None during initialisation.
     """
     _validate_run_settings(settings)
     k = settings["k"]
@@ -296,10 +304,14 @@ def solve(graph, settings, *, should_cancel=None):
     generation = 0
     reason = stop_reason()
     if reason is None:
+        if on_progress is not None:
+            on_progress(None, None, None)
         population = create_initial_population(
             graph, k, population_size, rng, greedy_count=settings["greedy_count"],
         )
     while reason is None:
+        if on_progress is not None:
+            on_progress(generation, best_conflicts, None)
         scores = []
         for chromosome in population:
             reason = stop_reason()
@@ -310,6 +322,11 @@ def solve(graph, settings, *, should_cancel=None):
             if best_conflicts is None or conflicts < best_conflicts:
                 best_colouring = tuple(chromosome)
                 best_conflicts = conflicts
+                if on_progress is not None:
+                    on_progress(generation, best_conflicts, None)
+            if conflicts == 0:
+                reason = stop_reason() or "solution_found"
+                break
 
         if len(scores) == population_size:
             history.append({
@@ -319,9 +336,9 @@ def solve(graph, settings, *, should_cancel=None):
                 "diversity": population_diversity(population),
                 "best_conflicts": best_conflicts,
             })
-        if best_conflicts == 0:
-            reason = "solution_found"
-        elif reason is None:
+            if on_progress is not None:
+                on_progress(generation, best_conflicts, history[-1])
+        if reason is None:
             reason = stop_reason()
             if reason is None and generation == settings["max_generations"]:
                 reason = "generation_limit"
@@ -352,14 +369,26 @@ def solve(graph, settings, *, should_cancel=None):
     return result, history
 
 
-def run_repeated(graph, settings, seeds, *, should_cancel=None):
-    """Return results and histories in seed order, plus the lowest failed score."""
+# Eyad - 260727 - GA Part 2 | Repeated runs
+def run_repeated(graph, settings, seeds, *, should_cancel=None, on_progress=None):
+    """Return results, matching histories and the lowest unsuccessful score.
+
+    Each supplied seed replaces the configured seed for one independent run.
+    Stop starting runs after cancellation. Progress adds the one-based run
+    number to each update. The lowest score is None when unavailable.
+    """
     results = []
     histories = []
-    for seed in seeds:
+    for run_number, seed in enumerate(seeds, start=1):
         if should_cancel is not None and should_cancel():
             break
-        result, history = solve(graph, {**settings, "seed": seed}, should_cancel=should_cancel)
+        report = None
+        if on_progress is not None:
+            def report(generation, best_conflicts, row):
+                on_progress(run_number, generation, best_conflicts, row)
+
+        result, history = solve(graph, {**settings, "seed": seed},
+                                should_cancel=should_cancel, on_progress=report)
         results.append(result)
         histories.append(history)
         if result.termination_reason == "cancelled":
