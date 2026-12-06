@@ -36,6 +36,31 @@ class InterfaceTests(unittest.TestCase):
         self.assertNotIn("result", app.session_state)
         self.assertTrue(any("valid vertex labels" in e.value for e in app.error))
 
+    def test_invalid_graph_shows_error_before_run(self):
+        app = self.app()
+        app.text_area(key="edge_text").set_value("1 8").run()
+        self.assertTrue(any("valid vertex labels" in error.value for error in app.error))
+        self.assertNotIn("job", app.session_state)
+        app.text_area(key="edge_text").set_value("1 2").run()
+        self.assertFalse(app.error)
+
+    def test_repeated_runs_survive_algorithm_switches(self):
+        app = self.app()
+        self.assertEqual(app.button_group(key="algorithm").value, "backtracking")
+        for algorithm, runs in (("ga", 2), ("ma", 3)):
+            app.button_group(key="algorithm").set_value(algorithm).run()
+            app.number_input(key=f"{algorithm}_runs").set_value(runs).run()
+        app.button_group(key="algorithm").set_value("ga").run()
+        self.assertEqual(app.number_input(key="ga_runs").value, 2)
+        app.number_input(key="ga_max_generations").set_value(1).run()
+        self.run_solver(app)
+        self.assertEqual(len(app.session_state["evolution_batch"][0]), 2)
+        app.button_group(key="algorithm").set_value("ma").run()
+        self.assertEqual(app.number_input(key="ma_runs").value, 3)
+        app.number_input(key="ma_max_generations").set_value(1).run()
+        self.run_solver(app)
+        self.assertEqual([r.algorithm for r in app.session_state["evolution_batch"][0]], ["ma"] * 3)
+
     def test_benchmark_and_fixed_target(self):
         app = self.app()
         app.button_group(key="input_source").set_value("Benchmark").run()

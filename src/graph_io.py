@@ -1,3 +1,4 @@
+# Omar Mashal - 260680 | Shared graph input and colouring checks
 """Read graphs and check colourings."""
 from dataclasses import dataclass
 from .models import Graph

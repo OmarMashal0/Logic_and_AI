@@ -1,3 +1,4 @@
+# Omar Mashal - 260680 | Streamlit application setup
 """Launch from the repository root: streamlit run src/main.py."""
 import sys
 from pathlib import Path

@@ -8,6 +8,7 @@ from .models import Graph
 # Hill climbing repair.
 def hill_climb(
     graph: Graph, chromosome: list[int] | tuple[int, ...], k: int, max_iterations: int,
+    *, stop=None,
 ) -> list[int]:
     """Return an improved copy of a complete chromosome with colours in 1..k.
 
@@ -15,6 +16,7 @@ def hill_climb(
     conflicts. Ties favour the first vertex and lowest colour. Stop at zero
     conflicts, a local minimum, or the limit on accepted moves. A zero limit
     validates and copies the chromosome without applying a move.
+    Check stop between vertices and return the best colouring reached so far.
     """
     if type(k) is not int or k < 1:
         raise ValueError("Colour limit must be a positive integer.")
@@ -35,6 +37,9 @@ def hill_climb(
         best_vertex = best_colour = None
         best_reduction = 0
         for vertex, neighbours in enumerate(graph.adjacency):
+            # Hasnaa - 260759 - MA Part 2 | Check the MA stop signal during repair
+            if stop is not None and stop():
+                return colouring
             neighbour_counts = {}
             for neighbour in neighbours:
                 colour = colouring[neighbour]

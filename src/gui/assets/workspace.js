@@ -1,4 +1,5 @@
 <script>
+// Omar Mashal - 260680 | Resizable Streamlit panels
 (() => {
   const root = document.querySelector('.st-key-split_workspace');
   if (!root) return;

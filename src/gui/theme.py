@@ -1,3 +1,4 @@
+# Omar Mashal - 260680 | Streamlit theme and palette setup
 """Light, navy and dark interface colours."""
 import streamlit as st
 
