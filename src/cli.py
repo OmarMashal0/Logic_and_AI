@@ -1,3 +1,4 @@
+# Omar Mashal - 260680 | Command-line Backtracking entry point
 """Manual core checks: python -m src.cli --file data/example.col."""
 import argparse
 from pathlib import Path

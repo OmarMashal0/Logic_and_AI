@@ -1,3 +1,4 @@
+# Omar Mashal - 260680 | Backtracking solver
 """Backtracking colouring: choose, explore, un-choose."""
 from time import perf_counter
 from .models import (Graph, SolverSettings, SolverResult, Progress,

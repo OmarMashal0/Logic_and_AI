@@ -1,3 +1,4 @@
+# Omar Mashal - 260680 | Shared graph and solver models
 """Shared types. Vertices use 0..n-1; colours use 1..k."""
 from dataclasses import dataclass, field
 from math import isfinite

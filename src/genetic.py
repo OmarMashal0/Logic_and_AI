@@ -10,7 +10,7 @@ from time import perf_counter
 
 from .graph_io import count_conflicts
 from .models import SolverResult
-from .reporting import is_success
+from .reporting import lowest_unsuccessful_conflicts
 
 
 # Nada - 256484 - GA Part 1 | Chromosome and population generation
@@ -172,21 +172,6 @@ def population_diversity(population):
     return len(distinct) / len(population)
 
 
-# Nada - 256484 - GA Part 1 | Lowest unsuccessful conflict calculation
-def lowest_unsuccessful_conflicts(results):
-    """Return the lowest conflict count among comparable unsuccessful runs.
-
-    Ignore unavailable counts and return None if no eligible count exists.
-    """
-    lowest = None
-    for result in results:
-        if is_success(result) or result.conflicts is None:
-            continue
-        if lowest is None or result.conflicts < lowest:
-            lowest = result.conflicts
-    return lowest
-
-
 # Eyad - 260727 - GA Part 2 | Crossover, mutation and next-generation creation
 
 def crossover(parent_a, parent_b, crossover_rate, rng):
@@ -244,23 +229,34 @@ def create_next_generation(population, scores, settings, rng, *, stop=None):
     return children
 
 
-def _validate_run_settings(settings):
-    """Raise ValueError for out-of-range or unsupported GA settings."""
-    for key in ("k", "population_size", "max_generations", "tournament_size"):
-        if type(settings[key]) is not int or settings[key] < 1:
-            raise ValueError(f"{key} must be a positive integer.")
-    for key in ("crossover_rate", "mutation_rate"):
-        rate = settings[key]
-        if type(rate) not in (int, float) or not 0 <= rate <= 1:
-            raise ValueError(f"{key} must be between 0 and 1.")
+# Nada - 256484 - GA Part 1 | Shared evolutionary settings validation
+def validate_ga_settings(settings):
+    """Raise ValueError for invalid values in a complete GA configuration.
+
+    The settings form and both evolutionary solvers share these bounds.
+    """
+    positive_integers = {
+        "k": "Colour target", "population_size": "Population size",
+        "max_generations": "Maximum generations", "tournament_size": "Tournament size",
+    }
+    for key, label in positive_integers.items():
+        value = settings[key]
+        if type(value) is not int or value < 1:
+            raise ValueError(f"{label} must be a positive integer.")
+
     seconds = settings["time_limit_s"]
     if type(seconds) not in (int, float) or not isfinite(seconds) or seconds <= 0:
         raise ValueError("Time limit must be positive, finite seconds.")
+    for key, label in (("mutation_rate", "Mutation rate"), ("crossover_rate", "Crossover rate")):
+        value = settings[key]
+        if type(value) not in (int, float) or not 0 <= value <= 1:
+            raise ValueError(f"{label} must be between 0 and 1.")
+
+    if settings["selection_method"] not in ("tournament", "roulette", "rank"):
+        raise ValueError("Choose Tournament, Roulette Wheel or Rank-Based selection.")
     greedy_count = settings["greedy_count"]
     if type(greedy_count) is not int or not 0 <= greedy_count <= settings["population_size"]:
-        raise ValueError("Greedy count must be between zero and the population size.")
-    if settings["selection_method"] not in ("tournament", "roulette", "rank"):
-        raise ValueError("Selection method must be tournament, roulette, or rank.")
+        raise ValueError("Greedy chromosome count must be between zero and the population size.")
     if type(settings["seed"]) is not int:
         raise ValueError("Random seed must be an integer.")
 
@@ -281,7 +277,20 @@ def solve(graph, settings, *, should_cancel=None, on_progress=None):
     Call on_progress with the generation index, best conflicts and an optional
     new history row. All three values are None during initialisation.
     """
-    _validate_run_settings(settings)
+    return solve_evolution(graph, settings, should_cancel=should_cancel, on_progress=on_progress)
+
+
+# Hasnaa - 260759 - MA Part 2 | Reuse the evolution loop for MA repair
+def solve_evolution(graph, settings, *, should_cancel=None, on_progress=None,
+                    algorithm="ga", repair=None):
+    """Score generation 0 as created, then optionally repair each offspring.
+
+    Leaving the initial population untouched preserves the chosen seeding method.
+    The repair hook receives the child and the same stop check used by evolution.
+    A repaired child is scored even if repair stopped early, so its accepted
+    improvements can still be retained in the result.
+    """
+    validate_ga_settings(settings)
     k = settings["k"]
     population_size = settings["population_size"]
     rng = Random(settings["seed"])
@@ -313,10 +322,14 @@ def solve(graph, settings, *, should_cancel=None, on_progress=None):
         if on_progress is not None:
             on_progress(generation, best_conflicts, None)
         scores = []
-        for chromosome in population:
+        for index, chromosome in enumerate(population):
             reason = stop_reason()
             if reason is not None:
                 break
+            # Hasnaa - 260759 - MA Part 2 | Repair offspring before fitness evaluation
+            if repair is not None and generation > 0:
+                chromosome = repair(chromosome, stop_reason)
+                population[index] = chromosome
             conflicts = evaluate_fitness(graph, [chromosome])[0]
             scores.append(conflicts)
             if best_conflicts is None or conflicts < best_conflicts:
@@ -355,8 +368,10 @@ def solve(graph, settings, *, should_cancel=None, on_progress=None):
         "population_size", "greedy_count", "selection_method", "tournament_size",
         "crossover_rate", "mutation_rate", "max_generations",
     )
+    if algorithm == "ma":
+        parameters += ("repair_iterations",)
     result = SolverResult(
-        algorithm="ga", goal="fixed_k", target_k=k, colouring=best_colouring,
+        algorithm=algorithm, goal="fixed_k", target_k=k, colouring=best_colouring,
         valid=best_conflicts == 0,
         colours_used=None if best_colouring is None else len(set(best_colouring)),
         conflicts=best_conflicts, elapsed_ms=(perf_counter() - started) * 1000,
@@ -377,6 +392,13 @@ def run_repeated(graph, settings, seeds, *, should_cancel=None, on_progress=None
     Stop starting runs after cancellation. Progress adds the one-based run
     number to each update. The lowest score is None when unavailable.
     """
+    return run_evolution_batch(solve, graph, settings, seeds,
+                               should_cancel=should_cancel, on_progress=on_progress)
+
+
+# Hasnaa - 260759 - MA Part 2 | Share the seeded batch driver
+def run_evolution_batch(solver, graph, settings, seeds, *, should_cancel=None, on_progress=None):
+    """Run one evolutionary search per seed using the existing progress format."""
     results = []
     histories = []
     for run_number, seed in enumerate(seeds, start=1):
@@ -387,8 +409,8 @@ def run_repeated(graph, settings, seeds, *, should_cancel=None, on_progress=None
             def report(generation, best_conflicts, row):
                 on_progress(run_number, generation, best_conflicts, row)
 
-        result, history = solve(graph, {**settings, "seed": seed},
-                                should_cancel=should_cancel, on_progress=report)
+        result, history = solver(graph, {**settings, "seed": seed},
+                                 should_cancel=should_cancel, on_progress=report)
         results.append(result)
         histories.append(history)
         if result.termination_reason == "cancelled":

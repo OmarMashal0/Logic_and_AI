@@ -1,3 +1,4 @@
+# Omar Mashal - 260680 | Streamlit workspace layout
 """Load the split-panel styles and resize script."""
 from pathlib import Path
 import streamlit as st

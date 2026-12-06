@@ -7,12 +7,29 @@ from statistics import mean, median, stdev
 from .models import Graph, SolverResult
 
 
+# Omar Mashal - 260680 | Shared success criteria
 def is_success(result: SolverResult) -> bool:
     """Check whether the requested goal was completed."""
     return (result.valid and result.termination_reason == "solution_found"
             and (result.goal != "minimum" or result.minimum_proved))
 
 
+# Nada - 256484 - GA Part 1 | Lowest unsuccessful conflict calculation
+def lowest_unsuccessful_conflicts(results):
+    """Return the lowest conflict count among comparable unsuccessful runs.
+
+    Ignore unavailable counts and return None if no eligible count exists.
+    """
+    lowest = None
+    for result in results:
+        if is_success(result) or result.conflicts is None:
+            continue
+        if lowest is None or result.conflicts < lowest:
+            lowest = result.conflicts
+    return lowest
+
+
+# Omar Mashal - 260680 | Shared run summaries and exports
 def summarize_results(results: list[SolverResult]) -> dict:
     """Summarize runs. Runtime statistics include successful runs only."""
     times = [r.elapsed_ms for r in results if is_success(r)]

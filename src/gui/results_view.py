@@ -1,7 +1,10 @@
-"""Render GA run summaries and charts from recorded solver history."""
+"""Render evolutionary run summaries, charts and solver comparisons."""
+
+from collections import Counter
 
 import streamlit as st
 
+from ..experiments import comparison_groups
 from ..reporting import is_success
 from .theme import DEFAULT_THEME, get_palette
 
@@ -59,7 +62,8 @@ def _render_history_chart(history, fields, label, height, *, solution_generation
     st.vega_lite_chart(spec=spec, theme=None, width="stretch")
 
 
-def render_ga_history(history, *, solution_generation=None):
+# Nada - 256484 - GA Part 1 | Ongoing verification of live chart updates
+def render_evolution_history(history, *, solution_generation=None):
     """Show the latest complete statistics and the live or final charts."""
     if history:
         latest = history[-1]
@@ -76,7 +80,7 @@ def render_ga_history(history, *, solution_generation=None):
 
 
 # Eyad - 260727 - GA Part 2 | Per-run summaries
-def render_ga_results(batch, requested_runs):
+def render_evolution_results(batch, requested_runs):
     """Show the batch summary and return the result for the graph panel.
 
     Chart a zero-conflict run when available. Otherwise use the run with the
@@ -115,5 +119,49 @@ def render_ga_results(batch, requested_runs):
         # History stops at the last fully scored population.
         solution_generation = history[-1]["generation"] + 1 if history else 0
     st.caption(f"Charts for run {best_run + 1} · Seed {results[best_run].seed}")
-    render_ga_history(history, solution_generation=solution_generation)
+    render_evolution_history(history, solution_generation=solution_generation)
     return results[best_run]
+
+
+# Hasnaa - 260759 - MA Part 2 | Compare collected runs for the current graph
+def render_comparison(results):
+    """Show the main metrics first and keep details under each scenario."""
+    with st.container(key="algorithm_comparison"), st.expander("Algorithm comparison"):
+        st.markdown("Compare solvers on the same graph, fixed target, and time budget. "
+                    "BT's Minimum colours goal appears separately.")
+        st.markdown("Outcomes count the first result per seed and setup. "
+                    "Average time includes reruns. Both exclude cancelled runs.")
+        for (goal, k, seconds), rows in comparison_groups(results):
+            target = "Minimum-colour proof" if goal == "minimum" else f"Fixed target k={k}"
+            st.markdown(f"**{target} · {seconds:g} s per run**")
+            counts = Counter(row["Solver"] for row in rows)
+            numbers = Counter()
+            labels = []
+            summary = []
+            for row in rows:
+                solver = row["Solver"]
+                numbers[solver] += 1
+                label = f"{solver} {numbers[solver]}" if counts[solver] > 1 else solver
+                labels.append(label)
+                rate, runtime, conflicts = row["Success rate (%)"], row["Mean time (ms)"], row["Lowest conflicts"]
+                summary.append({
+                    "Solver": label,
+                    "Runs": row["Runs"],
+                    "Successful": row["Successful"],
+                    "Success rate": f"{rate:.1f}%" if rate is not None else "—",
+                    "Avg. ms": f"{runtime:.3f}" if runtime is not None else "—",
+                    "Conflicts": str(conflicts) if conflicts is not None else "—",
+                })
+            st.table(summary, hide_index=True)
+            with st.expander("Setup details"):
+                for label, row in zip(labels, rows):
+                    st.markdown(f"**{label}**")
+                    st.write(row["Settings"])
+                    details = [f"Timed runs: {row['Timed runs']}", row["Termination"]]
+                    for metric in ("Fewest colours in success", "Lowest unsuccessful conflicts",
+                                   "Mean successful time (ms)", "Mean calls (BT)", "Mean generations"):
+                        value = row[metric]
+                        if value is not None:
+                            details.append(f"{metric}: {value:.3f}" if isinstance(value, float)
+                                           else f"{metric}: {value}")
+                    st.caption(" · ".join(details))

@@ -1,4 +1,5 @@
 <style>
+/* Omar Mashal - 260680 | Streamlit workspace styles */
 /* Full-screen layout. */
 [data-testid="stHeader"], [data-testid="stToolbar"], footer {
     display: none !important;
@@ -152,6 +153,16 @@
 }
 .st-key-run_action button { min-height: 40px; font-weight: 650; }
 .st-key-controls_panel [data-testid="stExpander"] { border: 0; border-top: 1px solid var(--app-border); border-radius: 0; }
+.st-key-algorithm_comparison table { width: 100%; table-layout: fixed; }
+.st-key-algorithm_comparison :is(th, td) {
+    padding: 0.3rem 0.2rem;
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+}
+.st-key-algorithm_comparison th * { white-space: normal; overflow-wrap: anywhere; }
+.st-key-algorithm_comparison th:nth-child(2) { width: 12%; }
+.st-key-algorithm_comparison th:nth-child(3) { width: 22%; }
+.st-key-algorithm_comparison summary { background: var(--app-surface); }
 .st-key-graph_header h3 { font-size: 1rem; font-weight: 500; color: var(--app-muted) !important; }
 .st-key-controls_panel [data-baseweb="input"]:focus-within,
 .st-key-controls_panel [data-baseweb="select"] > div:focus-within {

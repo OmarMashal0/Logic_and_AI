@@ -8,15 +8,17 @@ from .search_job import SearchJob
 from .layout import apply_workspace_style, enable_workspace_resize
 from .theme import DEFAULT_THEME, apply_theme
 from .ga_settings import DEFAULTS as GA_DEFAULTS, render_ga_settings
-from .ma_settings import render_ma_settings
-from .results_view import render_ga_history, render_ga_results
+from .ma_settings import MA_DEFAULTS, render_ma_settings
+from .results_view import render_comparison, render_evolution_history, render_evolution_results
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 
 
+# Omar Mashal - 260680 | Shared graph input and session state
 def _clear_result():
     """Clear old results."""
-    for key in ("result", "result_graph", "history", "ga_batch", "ga_run_config", "run_error"):
+    for key in ("result", "result_graph", "history", "evolution_batch",
+                "evolution_run_config", "run_error"):
         st.session_state.pop(key, None)
 
 
@@ -24,6 +26,7 @@ def _invalidate_graph():
     """Clear old graph checks and results after an edit."""
     st.session_state.pop("graph_preview", None)
     st.session_state.pop("input_error", None)
+    st.session_state.pop("comparison_results", None)
     _clear_result()
 
 
@@ -63,6 +66,7 @@ def _graph_preview():
     return st.session_state["graph_preview"]
 
 
+# Omar Mashal - 260680 | Graph input controls and details
 def render_graph_input(disabled: bool = False, settings_renderer=None):
     """Show graph input and return the preview for the current valid input."""
     st.html('<div class="section-heading"><strong>Graph</strong></div>')
@@ -103,9 +107,9 @@ def render_graph_input(disabled: bool = False, settings_renderer=None):
         upload.name if upload is not None else selected,
     )
     st.button("Reset graph", key="reset_graph", on_click=_reset, disabled=disabled)
-    if st.session_state.get("input_error"):
-        st.error(st.session_state["input_error"])
-    parsed, _ = _graph_preview()
+    parsed, error = _graph_preview()
+    if error and (source != "Upload DIMACS file" or upload is not None or st.session_state.get("input_error")):
+        st.error(error)
     if parsed is not None:
         graph = parsed.graph
         isolated = sum(not neighbours for neighbours in graph.adjacency)
@@ -123,6 +127,7 @@ def render_graph_input(disabled: bool = False, settings_renderer=None):
     return parsed
 
 
+# Omar Mashal - 260680 | Backtracking results and exports
 def _render_result(graph, result):
     """Show the result and whether the minimum was proved."""
     if result.valid and not validate_colouring(graph, result.colouring, result.target_k):
@@ -160,6 +165,7 @@ def _render_result(graph, result):
     b.download_button("Export CSV", result_csv(graph, result), "result.csv", "text/csv")
 
 
+# Omar Mashal - 260680 | Streamlit graph panel and appearance controls
 def render_graph_panel(parsed=None, result=None, graph_renderer=None):
     """Show the graph area, title and appearance control."""
     with st.container(border=False, key="graph_canvas"):
@@ -197,19 +203,22 @@ def _poll_job():
         st.session_state.pop("job", None)
         if error is not None:
             st.session_state["run_error"] = error
-        elif job.algorithm == "ga":
-            st.session_state["ga_batch"] = result
-            st.session_state["ga_run_config"] = (job.settings, job.runs)
+        # Hasnaa - 260759 - MA Part 2 | Publish shared evolutionary results and comparison trials
+        elif job.algorithm in ("ga", "ma"):
+            st.session_state["evolution_batch"] = result
+            st.session_state["evolution_run_config"] = (job.algorithm, job.settings, job.runs)
+            st.session_state.setdefault("comparison_results", []).extend(result[0])
         else:
             st.session_state["result"] = result
             st.session_state["result_graph"] = job.graph
             st.session_state.setdefault("history", []).append(result)
+            st.session_state.setdefault("comparison_results", []).append(result)
         st.rerun()
     progress, _, _ = job.snapshot()
     history = []
-    if job.algorithm == "ga":
+    if job.algorithm in ("ga", "ma"):
         run, generation, best, history = progress or (0, None, None, [])
-        status = "Stopping…" if job.stopping else "Running GA"
+        status = "Stopping…" if job.stopping else f"Running {job.algorithm.upper()}"
         st.info(f"{status} · {job.elapsed_s:.2f} s elapsed")
         if run:
             current = "Initialising population" if generation is None else f"Generation {generation}"
@@ -225,13 +234,13 @@ def _poll_job():
             st.write(f"Testing {progress.target_k} colours; {progress.recursive_calls:,} recursive calls; {progress.elapsed_ms / 1000:.2f} seconds.")
     if st.button("Stop", key="stop_solver", disabled=job.stopping):
         job.cancel()
-    if job.stopping and job.algorithm != "ga":
+    if job.stopping and job.algorithm == "backtracking":
         st.info("Stopping...")
-    # Nada - 256484 - GA Part 1 | Ongoing verification of live chart updates
     if history:
-        render_ga_history(history)
+        render_evolution_history(history)
 
 
+# Omar Mashal - 260680 | Backtracking goal and search limits
 def _render_backtracking_goal(running):
     """Show the Backtracking goal and its conditional colour target."""
     st.session_state["goal"] = st.session_state.get("goal", "Find minimum colours")
@@ -269,7 +278,7 @@ def _render_backtracking_limits(disabled):
 def _render_algorithm_settings(running):
     """Return the chosen algorithm, validated settings and requested run count.
 
-    Settings are None for MA or an invalid GA configuration. Keep hidden
+    Settings are None for an invalid evolutionary configuration. Keep hidden
     widget values in session state so switching algorithms preserves edits.
     """
     st.html('<div class="section-heading"><strong>Search</strong></div>')
@@ -286,17 +295,17 @@ def _render_algorithm_settings(running):
         for key in ("goal", "target_k"):
             if key in st.session_state:
                 st.session_state[key] = st.session_state[key]
-        goal_text = "Fixed colour target" if algorithm == "ga" else "MA execution is unavailable."
-        st.markdown(f"**Goal**  \n{goal_text}")
+        st.markdown("**Goal**  \nFixed colour target")
 
-    if algorithm != "ga":
-        # Preserve hidden GA widget values without validating another solver's settings.
-        for field in (*GA_DEFAULTS, "runs"):
-            key = f"ga_{field}"
-            if key in st.session_state:
-                st.session_state[key] = st.session_state[key]
+    # Hasnaa - 260759 - MA Part 2 | Keep evolutionary settings independent
+    for prefix in ("ga", "ma"):
+        if algorithm != prefix:
+            for field in (*GA_DEFAULTS, *MA_DEFAULTS):
+                key = f"{prefix}_{field}"
+                if key in st.session_state:
+                    st.session_state[key] = st.session_state[key]
 
-    with st.expander("Advanced settings", expanded=algorithm != "ma",
+    with st.expander("Advanced settings", expanded=True,
                      key=f"advanced_settings_{algorithm}"):
         if st.session_state.get("input_source", "Manual input") == "Manual input":
             st.segmented_control("Vertex numbering", (1, 0), default=1,
@@ -308,18 +317,20 @@ def _render_algorithm_settings(running):
             seconds, calls = _render_backtracking_limits(running or algorithm != "backtracking")
         with st.expander("Genetic Algorithm (GA)", expanded=algorithm == "ga"):
             if algorithm == "ga":
-                ga_settings = render_ga_settings(disabled=running, show_title=False)
-                st.session_state["ga_runs"] = st.session_state.get("ga_runs", 1)
+                ga_settings = render_ga_settings(disabled=running, show_title=False,
+                                                 extra_defaults={"runs": 1})
                 runs = st.number_input("Repeated runs", min_value=1, step=1,
                                        key="ga_runs", disabled=running)
-        render_ma_settings()
+        # Hasnaa - 260759 - MA Part 2 | MA settings and repeated runs
+        ma_settings, ma_runs = render_ma_settings(selected=algorithm == "ma", disabled=running)
     if algorithm == "ma":
-        return algorithm, None, 1
+        return algorithm, ma_settings, ma_runs
     if algorithm == "ga":
         return algorithm, ga_settings, runs
     return algorithm, SolverSettings(goal, k, seconds, calls), 1
 
 
+# Omar Mashal - 260680 | Streamlit workspace setup and panel layout
 def render_workspace_page(graph_renderer=None):
     """Show controls on the left and the graph on the right."""
     st.set_page_config(page_title="Graph Colouring Solver", layout="wide")
@@ -348,20 +359,23 @@ def render_workspace_page(graph_renderer=None):
             if graph_result is not None:
                 st.html('<div class="section-heading"><strong>Result</strong></div>')
                 _render_result(st.session_state["result_graph"], graph_result)
-            if ("ga_batch" in st.session_state
-                    and st.session_state["ga_run_config"] != (settings, runs)):
-                st.session_state.pop("ga_batch")
-                st.session_state.pop("ga_run_config")
-            if "ga_batch" in st.session_state:
+            # Hasnaa - 260759 - MA Part 2 | Share evolutionary results; retain comparison trials
+            if ("evolution_batch" in st.session_state
+                    and st.session_state["evolution_run_config"] != (algorithm, settings, runs)):
+                st.session_state.pop("evolution_batch")
+                st.session_state.pop("evolution_run_config")
+            if "evolution_batch" in st.session_state:
                 st.html('<div class="section-heading"><strong>Result</strong></div>')
-                graph_result = render_ga_results(st.session_state["ga_batch"], runs)
+                graph_result = render_evolution_results(st.session_state["evolution_batch"], runs)
+            if st.session_state.get("comparison_results"):
+                render_comparison(st.session_state["comparison_results"])
             # Eyad - 260727 - GA Part 2 | Run and worker startup
             with st.container(key="run_action"):
                 if st.button("Run solver", key="run_solver", type="primary", width="stretch",
                              disabled=running or settings is None):
                     st.session_state.pop("result", None)
-                    st.session_state.pop("ga_batch", None)
-                    st.session_state.pop("ga_run_config", None)
+                    st.session_state.pop("evolution_batch", None)
+                    st.session_state.pop("evolution_run_config", None)
                     st.session_state.pop("run_error", None)
                     parsed, error = _graph_preview()
                     if parsed is None:
