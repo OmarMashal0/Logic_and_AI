@@ -22,18 +22,24 @@ def _render_history_chart(history, fields, label, height, *, solution_generation
         values.append({"generation": solution_generation, solution_field: 0})
         colours = [*colours[:len(fields)], palette["text"]]
         fields = [*fields, solution_field]
+    show_points = len(history) <= 100
+    integer_ticks = {"format": "d", "tickMinStep": 1}
     spec = {
         "data": {"values": values},
         "transform": [{"fold": fields, "as": ["series", "value"]}],
-        "mark": {"type": "line", "point": True},
+        "mark": {"type": "line", "point": show_points},
         "height": height,
         "encoding": {
             "x": {"field": "generation", "type": "quantitative", "title": "Generation",
-                  "axis": {"tickMinStep": 1}},
-            "y": {"field": "value", "type": "quantitative", "title": label},
+                  "axis": integer_ticks},
+            "y": {"field": "value", "type": "quantitative", "title": label,
+                  **({"axis": integer_ticks} if label == "Conflicts" else {})},
             "color": {"field": "series", "type": "nominal", "title": None,
                       "scale": {"domain": fields, "range": colours[:len(fields)]},
                       "legend": {} if len(fields) > 1 or solution_generation is not None else None},
+            "tooltip": [{"field": "generation", "type": "quantitative", "title": "Generation", "format": "d"},
+                        {"field": "series", "type": "nominal", "title": "Statistic"},
+                        {"field": "value", "type": "quantitative", "title": label}],
         },
         "config": {
             "background": palette["background"],
@@ -44,6 +50,12 @@ def _render_history_chart(history, fields, label, height, *, solution_generation
     }
     if solution_generation is not None:
         spec["transform"].append({"filter": {"field": "value", "valid": True}})
+        if not show_points:
+            spec["layer"] = [
+                {"mark": spec.pop("mark")},
+                {"transform": [{"filter": {"field": "series", "equal": solution_field}}],
+                 "mark": {"type": "point", "filled": True}},
+            ]
     st.vega_lite_chart(spec=spec, theme=None, width="stretch")
 
 
@@ -65,10 +77,11 @@ def render_ga_history(history, *, solution_generation=None):
 
 # Eyad - 260727 - GA Part 2 | Per-run summaries
 def render_ga_results(batch, requested_runs):
-    """Summarise the worker's results, histories and lowest unsuccessful score.
+    """Show the batch summary and return the result for the graph panel.
 
     Chart a zero-conflict run when available. Otherwise use the run with the
-    lowest recorded generation score.
+    lowest recorded generation score. With no chart data, return the best
+    available partial-run colouring.
     """
     results, histories, lowest = batch
     reasons = {"solution_found": "Solution found", "generation_limit": "Generation limit",
@@ -90,7 +103,10 @@ def render_ga_results(batch, requested_runs):
                   if history or results[index].conflicts == 0]
     if not chart_runs:
         st.caption("No fully scored generation or zero-conflict solution to chart.")
-        return
+        return min(
+            (result for result in results if result.colouring is not None and result.conflicts is not None),
+            key=lambda result: result.conflicts, default=None,
+        )
     best_run = min(chart_runs, key=lambda index: 0 if results[index].conflicts == 0
                    else min(row["best"] for row in histories[index]))
     history = histories[best_run]
@@ -100,3 +116,4 @@ def render_ga_results(batch, requested_runs):
         solution_generation = history[-1]["generation"] + 1 if history else 0
     st.caption(f"Charts for run {best_run + 1} · Seed {results[best_run].seed}")
     render_ga_history(history, solution_generation=solution_generation)
+    return results[best_run]

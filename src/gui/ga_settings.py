@@ -210,12 +210,10 @@ def render_ga_settings(disabled=False, *, show_title=True):
     first run. The form translates the initialisation choice into greedy_count.
     Hide the title when the caller provides an expander heading.
     """
-    for field, value in DEFAULTS.items():
-        st.session_state.setdefault(f"ga_{field}", value)
-
-    # Reassign these keys before rendering so Streamlit keeps hidden widget values.
-    for key in ("ga_tournament_size", "ga_greedy_count"):
-        st.session_state[key] = st.session_state[key]
+    # Send saved values to widgets even when the browser remounts the GA panel.
+    for field, default in DEFAULTS.items():
+        key = f"ga_{field}"
+        st.session_state[key] = st.session_state.get(key, default)
 
     _render_heading(disabled, show_title)
     settings = _render_search_parameters(disabled)
