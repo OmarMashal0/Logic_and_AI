@@ -5,6 +5,7 @@ from .local_search import hill_climb
 
 
 # Hasnaa - 260759 - MA Part 2 | Memetic search and repeated runs
+# TODO(Ziad Mostafa - 257403): rewrite this section; then it becomes his
 def solve(graph, settings, *, should_cancel=None, on_progress=None):
     """Return a SolverResult and fully scored generation history.
 

@@ -39,7 +39,7 @@ SELECTION_LABELS = {
 }
 
 
-# Hasnaa - 260759 - MA Part 2 | Share the settings form with MA
+# Ziad Mostafa - 257403 - MA Part 1 | Share the settings form with MA
 def _apply_preset(prefix):
     """Apply the preset's population size, maximum generations, and time limit."""
     preset = st.session_state[f"{prefix}_preset"]
