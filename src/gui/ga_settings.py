@@ -81,6 +81,7 @@ def _render_heading(disabled, show_title, prefix, defaults):
                     "- **Random seed:** Reuse the seed and settings to reproduce random choices.\n"
                     "- **Selection method:** How the solver chooses parents using fitness scores.\n"
                     "- **Tournament size:** Number of draws. The same chromosome can be drawn more than once.\n"
+                    "- **Elitism:** The best chromosome is always copied into the next generation.\n"
                     f"- **Population initialisation:** {RANDOM} uses only random chromosomes. "
                     f"{GREEDY} uses only greedy chromosomes and may reduce population diversity. "
                     f"{MIXED} balances greedy and random chromosomes using your chosen count."
@@ -136,7 +137,7 @@ def _render_search_parameters(disabled, prefix):
 
 def _render_population_settings(population_size, disabled, prefix):
     """Return the selection method, tournament size and effective greedy count."""
-    with st.expander("Population & Selection"):
+    with st.expander("Advanced: selection & initialisation"):
         left, right = st.columns(2, gap="small")
         method = left.selectbox(
             "Selection method", tuple(SELECTION_LABELS), format_func=SELECTION_LABELS.get,
@@ -173,12 +174,14 @@ def _render_population_settings(population_size, disabled, prefix):
 
 
 # Nada - 256484 - GA Part 1 | Settings rendering
-def render_ga_settings(disabled=False, *, show_title=True, prefix="ga", extra_defaults=None):
+def render_ga_settings(disabled=False, *, show_title=True, prefix="ga", extra_defaults=None,
+                       extra_fields=None):
     """Return validated GA settings, or display an error and return None.
 
     The worker passes this dictionary to the GA runner, using seed for the
     first run. The form translates the initialisation choice into greedy_count.
-    Hide the title when the caller provides an expander heading.
+    Hide the title when the caller provides its own heading. extra_fields, if
+    given, draws the caller's own fields above the advanced section.
     """
     defaults = {**DEFAULTS, **(extra_defaults or {})}
     # Send saved values to widgets even when the browser remounts the GA panel.
@@ -188,6 +191,8 @@ def render_ga_settings(disabled=False, *, show_title=True, prefix="ga", extra_de
 
     _render_heading(disabled, show_title, prefix, defaults)
     settings = _render_search_parameters(disabled, prefix)
+    if extra_fields is not None:
+        extra_fields()
     settings.update(_render_population_settings(settings["population_size"], disabled, prefix))
     try:
         validate_ga_settings(settings)

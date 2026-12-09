@@ -51,7 +51,7 @@ class JobTests(unittest.TestCase):
     def test_stop_active_job(self):
         from pathlib import Path
         from src.graph_io import parse_dimacs
-        graph = parse_dimacs((Path(__file__).resolve().parents[1] / "data/DSJC500.5.col").read_bytes()).graph
+        graph = parse_dimacs((Path(__file__).resolve().parents[1] / "data/DSJC250.5.col").read_bytes()).graph
         job = search_job.SearchJob(graph, SolverSettings(time_limit_s=10))
         job.start()
         job.cancel()

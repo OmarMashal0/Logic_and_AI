@@ -15,21 +15,20 @@ from .reporting import lowest_unsuccessful_conflicts
 
 # Nada - 256484 - GA Part 1 | Chromosome and population generation
 def create_random_chromosome(graph, k, rng):
-    """Use rng to return one random colour in 1..k for every graph vertex."""
+    """A random individual: one colour in 1..k for every vertex.
+
+    chromosome[v] is the colour of vertex v, in the graph's vertex order.
+    """
     if type(k) is not int or k < 1:
         raise ValueError("Colour limit must be a positive integer.")
-
-    chromosome = []
-    for _ in range(graph.vertex_count):
-        chromosome.append(rng.randint(1, k))
-    return chromosome
+    return [rng.randint(1, k) for _ in range(graph.vertex_count)]
 
 
 def create_initial_population(graph, k, population_size, rng, use_greedy=False, *, greedy_count=None):
-    """Return population_size independent chromosomes using the supplied rng.
+    """INITIALISE: greedy_count greedy individuals, then random ones up to population_size.
 
-    An explicit greedy_count overrides use_greedy, which selects zero or one
-    greedy seed. Random chromosomes fill the remaining slots.
+    use_greedy is a shortcut for greedy_count=1. The first greedy individual
+    visits the vertices in order; the others use a shuffled order, so they differ.
     """
     if type(population_size) is not int or population_size < 1:
         raise ValueError("Population size must be a positive integer.")
@@ -39,118 +38,115 @@ def create_initial_population(graph, k, population_size, rng, use_greedy=False, 
         raise ValueError("Greedy count must be an integer from zero to the population size.")
 
     population = []
-    if greedy_count > 0:
-        population.append(create_greedy_chromosome(graph, k))
-    # Shuffle later seeds so they can explore different assignments.
-    for _ in range(1, greedy_count):
-        population.append(create_greedy_chromosome(graph, k, rng))
+    for i in range(greedy_count):
+        population.append(create_greedy_chromosome(graph, k, rng if i > 0 else None))
     while len(population) < population_size:
         population.append(create_random_chromosome(graph, k, rng))
     return population
 
 
 def create_greedy_chromosome(graph, k, rng=None):
-    """Return a chromosome that minimises immediate conflicts at each vertex.
+    """A greedy individual: each vertex takes the colour that clashes with the
+    fewest neighbours coloured so far (ties go to the lowest colour).
 
-    Visit vertices in graph order unless rng is supplied. Ties favour the
-    lowest colour, and the chromosome is returned in graph order either way.
+    Vertices are visited in graph order, or in a random order when rng is given.
     """
     if type(k) is not int or k < 1:
         raise ValueError("Colour limit must be a positive integer.")
 
-    vertices = list(range(graph.vertex_count))
+    order = list(range(graph.vertex_count))
     if rng is not None:
-        rng.shuffle(vertices)
+        rng.shuffle(order)
 
-    chromosome = [0] * graph.vertex_count
-    for vertex in vertices:
-        neighbour_counts = {}
+    chromosome = [0] * graph.vertex_count        # 0 = not coloured yet
+    for vertex in order:
+        clashes = [0] * (k + 1)                  # clashes[c] = neighbours that already have colour c
         for neighbour in graph.adjacency[vertex]:
-            colour = chromosome[neighbour]
-            # Zero marks an uncoloured vertex, so it cannot cause a conflict yet.
-            if colour != 0:
-                neighbour_counts[colour] = neighbour_counts.get(colour, 0) + 1
-
-        # Stop at the first conflict-free colour.
-        best_colour = 1
-        fewest_conflicts = neighbour_counts.get(best_colour, 0)
+            clashes[chromosome[neighbour]] += 1  # clashes[0] counts uncoloured ones and is ignored
+        best = 1
         for colour in range(2, k + 1):
-            if fewest_conflicts == 0:
-                break
-            conflicts = neighbour_counts.get(colour, 0)
-            if conflicts < fewest_conflicts:
-                best_colour = colour
-                fewest_conflicts = conflicts
-        chromosome[vertex] = best_colour
+            if clashes[colour] < clashes[best]:
+                best = colour
+        chromosome[vertex] = best
     return chromosome
 
 
 # Nada - 256484 - GA Part 1 | Fitness and parent selection
 def evaluate_fitness(graph, population):
-    """Return one edge-conflict count per chromosome in population order."""
-    scores = []
-    for chromosome in population:
-        scores.append(count_conflicts(graph, chromosome))
-    return scores
+    """EVALUATE: the number of conflicting edges of every individual (lower is better)."""
+    return [count_conflicts(graph, chromosome) for chromosome in population]
 
 
 def select_parent(population, scores, rng, method="tournament", *, tournament_size=2):
-    """Return a parent index using tournament, roulette, or rank selection.
+    """SELECT one parent and return its index in the population.
 
-    Scores must align with the population. Use the supplied rng for all draws.
-    Tournament selection draws tournament_size candidates with replacement.
-    The lowest score wins, with ties going to the first drawn candidate.
-    Tournament size applies only to tournament selection.
+    method is "tournament", "roulette" or "rank". scores[i] is the number of
+    conflicts of population[i], so a lower score is better.
     """
     if not population or len(population) != len(scores):
         raise ValueError("Selection requires one score per chromosome in a nonempty population.")
-
     if method == "roulette":
         return _select_roulette(scores, rng)
     if method == "rank":
         return _select_by_rank(scores, rng)
     if method != "tournament":
         raise ValueError("Selection method must be tournament, roulette, or rank.")
-
     if type(tournament_size) is not int or tournament_size < 1:
         raise ValueError("Tournament size must be a positive integer.")
+    return _select_tournament(scores, rng, tournament_size)
 
-    best = rng.randrange(len(population))
-    for _ in range(tournament_size - 1):
-        candidate = rng.randrange(len(population))
-        if scores[candidate] < scores[best]:
-            best = candidate
-    return best
+
+def _select_tournament(scores, rng, size):
+    """Tournament selection: pick `size` members at random; the fewest conflicts wins.
+
+    Members are drawn with replacement, so any size works. A tie goes to the
+    first one drawn.
+    """
+    picked = [rng.randrange(len(scores)) for _ in range(size)]
+    return min(picked, key=lambda i: scores[i])
+
+
+def _spin(weights, rng):
+    """One spin of the roulette wheel, as in the lecture.
+
+    Draw r in [0, S], where S is the sum of the weights. Walk through the
+    population adding weights; when the running sum passes r, return that index.
+    """
+    r = rng.random() * sum(weights)
+    running_sum = 0
+    for i, weight in enumerate(weights):
+        running_sum += weight
+        if running_sum > r:
+            return i
+    return len(weights) - 1                      # only reached when r == S
 
 
 def _select_roulette(scores, rng):
-    """Draw a parent index with inverse-conflict weights."""
-    weights = []
-    for score in scores:
-        # The offset gives a zero-conflict chromosome a finite weight.
-        weights.append(1 / (1 + score))
-    return rng.choices(range(len(scores)), weights=weights)[0]
+    """Roulette wheel selection with fitness 1 / (1 + conflicts).
+
+    Like the TSP fitness in Lab 7 (inverse cost); the + 1 keeps a solution
+    with zero conflicts from dividing by zero.
+    """
+    return _spin([1 / (1 + score) for score in scores], rng)
 
 
 def _select_by_rank(scores, rng):
-    """Draw a parent index by rank, giving equal scores equal weights."""
-    weights_by_score = {}
-    for position, score in enumerate(sorted(scores)):
-        # Tied scores share the weight of their first sorted position.
-        if score not in weights_by_score:
-            weights_by_score[score] = len(scores) - position
+    """Rank selection: the best of n gets weight n, the next n - 1, and so on.
 
-    weights = []
-    for score in scores:
-        weights.append(weights_by_score[score])
-    return rng.choices(range(len(scores)), weights=weights)[0]
+    Equal scores share the weight of the first place they reach.
+    """
+    weight_of_score = {}
+    for position, score in enumerate(sorted(scores)):
+        if score not in weight_of_score:
+            weight_of_score[score] = len(scores) - position
+    return _spin([weight_of_score[score] for score in scores], rng)
 
 
 # Nada - 256484 - GA Part 1 | Population statistics and diversity
 def population_statistics(scores):
-    """Return best (lowest), worst (highest), and mean conflict counts.
+    """The best (lowest), worst (highest) and average conflicts of one generation.
 
-    Each statistic is None when scores is empty.
+    All three are None for an empty list.
     """
     if not scores:
         return {"best": None, "worst": None, "average": None}
@@ -158,18 +154,13 @@ def population_statistics(scores):
 
 
 def population_diversity(population):
-    """Return the fraction of distinct chromosomes, or 0.0 for an empty population.
+    """The fraction of individuals that are different from each other (0.0 if empty).
 
-    This counts exact assignments. Colour relabellings count as distinct, and
-    the metric does not measure how many genes differ between chromosomes.
+    Only exact copies count as the same; [1, 2] and [2, 1] count as different.
     """
     if not population:
         return 0.0
-
-    distinct = set()
-    for chromosome in population:
-        distinct.add(tuple(chromosome))
-    return len(distinct) / len(population)
+    return len({tuple(chromosome) for chromosome in population}) / len(population)
 
 
 # Eyad - 260727 - GA Part 2 | Crossover, mutation and next-generation creation
@@ -206,11 +197,14 @@ def mutate(chromosome, k, mutation_rate, rng):
 def create_next_generation(population, scores, settings, rng, *, stop=None):
     """Build a replacement population using the current chromosomes and scores.
 
-    Generate pairs of children and keep only one from the last pair if needed.
-    A truthy stop callback returns the children built so far.
+    The best chromosome is copied first (elitism, as in Lab 7), so the best
+    score never gets worse. Pairs of children fill the rest, keeping only one
+    from the last pair if needed. A truthy stop callback returns the children
+    built so far.
     """
     population_size = settings["population_size"]
-    children = []
+    best = min(range(len(population)), key=lambda index: scores[index])
+    children = [population[best].copy()]
     while len(children) < population_size:
         if stop is not None and stop():
             break
@@ -410,6 +404,7 @@ def run_evolution_batch(solver, graph, settings, seeds, *, should_cancel=None, o
         report = None
         if on_progress is not None:
             def report(generation, best_conflicts, row):
+                """Forward one progress update with this run's number."""
                 on_progress(run_number, generation, best_conflicts, row)
 
         result, history = solver(graph, {**settings, "seed": seed},

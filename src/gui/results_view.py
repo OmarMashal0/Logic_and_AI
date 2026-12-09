@@ -1,6 +1,7 @@
 """Render evolutionary run summaries, charts and solver comparisons."""
 
 from collections import Counter
+from html import escape
 
 import streamlit as st
 
@@ -17,7 +18,7 @@ def _render_history_chart(history, fields, label, height, *, solution_generation
     no fitness statistics or diversity attached.
     """
     palette = get_palette(st.session_state.get("appearance", DEFAULT_THEME))
-    colours = [palette["accent"], "#D77D53", "#479C7B"]
+    colours = [palette["accent"], palette["error"], palette["muted"]]
     values = history
     if solution_generation is not None:
         solution_field = "Zero-conflict solution"
@@ -91,17 +92,20 @@ def render_evolution_results(batch, requested_runs):
     reasons = {"solution_found": "Solution found", "generation_limit": "Generation limit",
                "time_limit": "Time limit", "cancelled": "Cancelled"}
     successes = sum(is_success(result) for result in results)
-    st.caption(f"Runs returned {len(results)}/{requested_runs} · Successful runs {successes}")
     if len(results) < requested_runs or any(r.termination_reason == "cancelled" for r in results):
-        st.warning("Batch cancelled.")
+        st.warning(f"Batch cancelled: {len(results)} of {requested_runs} runs returned.")
+    elif successes:
+        st.success(f"{successes} of {len(results)} runs found a zero-conflict colouring.")
+    else:
+        st.warning("No run found a zero-conflict colouring. This does not prove that k colours are impossible.")
     # Nada - 256484 - GA Part 1 | Ongoing maintenance of the lowest-conflict display
-    st.write("Lowest conflicts across unsuccessful runs:", lowest if lowest is not None else "Unavailable")
-    for index, result in enumerate(results, start=1):
-        reason = reasons.get(result.termination_reason, result.termination_reason)
-        conflicts = result.conflicts if result.conflicts is not None else "Unavailable"
-        st.write(f"Run {index} · Seed {result.seed} · {reason} · "
-                 f"{result.generations_completed} generations completed · {result.elapsed_ms:.3f} ms · "
-                 f"Conflicts: {conflicts}")
+    if successes < len(results):
+        st.caption(f"Lowest conflicts across unsuccessful runs: {lowest if lowest is not None else 'unavailable'}")
+    html_table(("Run", "Seed", "Outcome", "Generations", "Time", "Conflicts"), [
+        (index, result.seed, reasons.get(result.termination_reason, result.termination_reason),
+         result.generations_completed, _format_ms(result.elapsed_ms),
+         "—" if result.conflicts is None else result.conflicts)
+        for index, result in enumerate(results, start=1)], "runs-table")
 
     chart_runs = [index for index, history in enumerate(histories)
                   if history or results[index].conflicts == 0]
@@ -124,44 +128,43 @@ def render_evolution_results(batch, requested_runs):
 
 
 # Hasnaa - 260759 - MA Part 2 | Compare collected runs for the current graph
+SOLVER_NAMES = {"BT": "Backtracking", "GA": "Genetic", "MA": "Memetic"}
+
+
+def _format_ms(ms):
+    """Show short times in milliseconds and long ones in seconds."""
+    return f"{ms:.3g} ms" if ms < 1000 else f"{ms / 1000:.2f} s"
+
+
+def html_table(headers, rows, key):
+    """Show a compact table that fits its panel: no sideways scrolling."""
+    head = "".join(f"<th>{escape(str(h))}</th>" for h in headers)
+    body = "".join("<tr>" + "".join(f"<td>{escape(str(v))}</td>" for v in row) + "</tr>" for row in rows)
+    st.html(f'<table class="compact-table {key}"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>')
+
+
 def render_comparison(results):
-    """Show the main metrics first and keep details under each scenario."""
+    """Show one small table per goal and time limit."""
     with st.container(key="algorithm_comparison"), st.expander("Algorithm comparison"):
-        st.markdown("Compare solvers on the same graph, fixed target, and time budget. "
-                    "BT's Minimum colours goal appears separately.")
-        st.markdown("Outcomes count the first result per seed and setup. "
-                    "Average time includes reruns. Both exclude cancelled runs.")
+        st.caption("Each table uses the same graph, goal and time limit. Cancelled runs are left out.")
         for (goal, k, seconds), rows in comparison_groups(results):
-            target = "Minimum-colour proof" if goal == "minimum" else f"Fixed target k={k}"
-            st.markdown(f"**{target} · {seconds:g} s per run**")
+            target = "Minimum colours" if goal == "minimum" else f"Target k = {k}"
+            st.markdown(f"**{target}** · {seconds:g} s limit")
             counts = Counter(row["Solver"] for row in rows)
             numbers = Counter()
-            labels = []
-            summary = []
+            table, notes = [], []
             for row in rows:
-                solver = row["Solver"]
+                solver = SOLVER_NAMES[row["Solver"]]
                 numbers[solver] += 1
-                label = f"{solver} {numbers[solver]}" if counts[solver] > 1 else solver
-                labels.append(label)
-                rate, runtime, conflicts = row["Success rate (%)"], row["Mean time (ms)"], row["Lowest conflicts"]
-                summary.append({
-                    "Solver": label,
-                    "Runs": row["Runs"],
-                    "Successful": row["Successful"],
-                    "Success rate": f"{rate:.1f}%" if rate is not None else "—",
-                    "Avg. ms": f"{runtime:.3f}" if runtime is not None else "—",
-                    "Conflicts": str(conflicts) if conflicts is not None else "—",
-                })
-            st.table(summary, hide_index=True)
-            with st.expander("Setup details"):
-                for label, row in zip(labels, rows):
-                    st.markdown(f"**{label}**")
-                    st.write(row["Settings"])
-                    details = [f"Timed runs: {row['Timed runs']}", row["Termination"]]
-                    for metric in ("Fewest colours in success", "Lowest unsuccessful conflicts",
-                                   "Mean successful time (ms)", "Mean calls (BT)", "Mean generations"):
-                        value = row[metric]
-                        if value is not None:
-                            details.append(f"{metric}: {value:.3f}" if isinstance(value, float)
-                                           else f"{metric}: {value}")
-                    st.caption(" · ".join(details))
+                # Same solver with different settings: number the rows and name the settings below.
+                label = f"{solver} {numbers[solver]}" if counts[row["Solver"]] > 1 else solver
+                if counts[row["Solver"]] > 1:
+                    notes.append(f"{label}: {row['Settings']}")
+                runtime = row["Mean time (ms)"]
+                table.append((label, f"{row['Successful']}/{row['Runs']}",
+                              _format_ms(runtime) if runtime is not None else "—",
+                              row["Fewest colours in success"] or "—",
+                              "—" if row["Lowest conflicts"] is None else row["Lowest conflicts"]))
+            html_table(("Solver", "Solved", "Avg. time", "Colours", "Conflicts"), table, "comparison-table")
+            for note in notes:
+                st.caption(note)

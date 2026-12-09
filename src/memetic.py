@@ -17,6 +17,7 @@ def solve(graph, settings, *, should_cancel=None, on_progress=None):
         raise ValueError("Repair iteration limit must be a nonnegative integer.")
 
     def repair(chromosome, stop):
+        """Hill-climb one child with this run's colour target and move limit."""
         return hill_climb(graph, chromosome, settings["k"], limit, stop=stop)
 
     return solve_evolution(graph, settings, algorithm="ma", repair=repair if limit else None,

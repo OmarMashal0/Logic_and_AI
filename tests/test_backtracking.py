@@ -117,3 +117,17 @@ class InterruptionTests(unittest.TestCase):
         self.assertTrue(result.valid)
         self.assertEqual(result.colours_used, 1)
         self.assertEqual((graph.edges, graph.adjacency), original)
+
+
+class FallbackTests(unittest.TestCase):
+    def test_stopped_minimum_search_keeps_a_greedy_colouring(self):
+        # A 40-vertex cycle needs only 2 colours. Stopped after one call, the
+        # search has nothing better than its fallback, which must be greedy
+        # (2 or 3 colours), not one colour per vertex.
+        cycle = Graph(40, tuple((i, (i + 1) % 40) for i in range(40)))
+        result = backtracking.solve(cycle, SolverSettings(max_calls=1))
+        self.assertEqual(result.termination_reason, "call_limit")
+        self.assertFalse(result.minimum_proved)
+        self.assertTrue(validate_colouring(cycle, result.colouring))
+        self.assertLessEqual(result.colours_used, 3)
+        self.assertEqual(result.upper_bound, result.colours_used)

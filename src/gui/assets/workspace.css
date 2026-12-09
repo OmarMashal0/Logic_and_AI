@@ -16,9 +16,6 @@
     padding: 1rem 1.25rem;
     border: 0; border-radius: 0; background: transparent;
 }
-.st-key-controls_panel [data-testid="stAlert"] {
-    border: 0; background: transparent; padding: 0;
-}
 .st-key-split_workspace [data-testid="stColumn"]:has(.st-key-graph_canvas) {
     position: relative;
     height: 100dvh !important;
@@ -62,10 +59,10 @@
 }
 .graph-divider::after {
     content: ""; position: absolute; left: 5px; top: 0; bottom: 0;
-    width: 2px; background: #5C6B8A;
+    width: 2px; background: var(--app-border);
 }
 .graph-divider:hover::after, .graph-divider:focus-visible::after { width: 4px; left: 4px; }
-.graph-divider:focus-visible { outline: 2px solid #5C6B8A; outline-offset: -2px; }
+.graph-divider:focus-visible { outline: 2px solid var(--app-accent); outline-offset: -2px; }
 
 /* Only the controls panel scrolls. */
 .st-key-controls_panel {
@@ -98,49 +95,36 @@
 .section-heading strong { font-size: 0.95rem; font-weight: 650; }
 .st-key-search_section { padding-top: 0.45rem; border-top: 1px solid color-mix(in srgb, var(--app-border) 40%, transparent); }
 .st-key-controls_panel [data-testid="stWidgetLabel"] p { font-size: 0.8rem; font-weight: 550; }
+/* One body size so results, alerts and settings read as one panel. */
+.st-key-controls_panel [data-testid="stMarkdownContainer"] p { font-size: 0.875rem; }
 .st-key-controls_panel [data-testid="stCaptionContainer"] p { font-size: 0.73rem; line-height: 1.35; }
-.st-key-controls_panel [data-baseweb="select"] > div,
+.st-key-controls_panel [role="group"]:has(> [role="combobox"]),
 .st-key-controls_panel [data-testid="stNumberInputContainer"],
 .st-key-controls_panel textarea { border-radius: 6px; border: 1px solid var(--app-border); }
-.st-key-controls_panel [data-baseweb="select"] > div { min-height: 34px; }
+.st-key-controls_panel [role="group"]:has(> [role="combobox"]),
 .st-key-controls_panel [data-testid="stNumberInputContainer"] { min-height: 34px; }
 .st-key-controls_panel [data-testid="stNumberInputContainer"] input { min-height: 32px; }
 .st-key-edge_text textarea { font: 0.9rem/1.5 ui-monospace, Consolas, monospace; padding: 0.6rem 0.8rem; }
 /* Joined segments: one boundary with internal separators. */
 .st-key-input_source, .st-key-goal, .st-key-label_base { margin-bottom: 0.35rem; }
-.st-key-controls_panel [data-testid="stButtonGroup"] [role="group"],
-.st-key-controls_panel [data-testid="stButtonGroup"] [data-baseweb="button-group"] {
-    gap: 0 !important; padding: 0; border-radius: 7px; overflow: hidden;
+.st-key-controls_panel [data-testid="stButtonGroup"] [role="group"] {
+    gap: 0 !important; padding: 0; border-radius: 6px; overflow: hidden;
 }
-.st-key-controls_panel button[data-variant="segmented_control"],
-.st-key-controls_panel button[kind^="segmented_control"] {
+.st-key-controls_panel button[data-variant="segmented_control"] {
     min-height: 34px; padding: 0.3rem 0.7rem; margin: 0 !important;
     border: 1px solid var(--app-border) !important;
     border-radius: 0 !important;
     background: var(--app-surface) !important;
     color: var(--app-text) !important; cursor: pointer; font-weight: 500;
 }
-.st-key-controls_panel button[data-variant="segmented_control"]:first-child,
-.st-key-controls_panel button[kind^="segmented_control"]:first-child {
-    border-radius: 7px 0 0 7px !important;
+.st-key-controls_panel button[data-variant="segmented_control"]:first-child {
+    border-radius: 6px 0 0 6px !important;
 }
-.st-key-controls_panel button[data-variant="segmented_control"]:last-child,
-.st-key-controls_panel button[kind^="segmented_control"]:last-child {
-    border-radius: 0 7px 7px 0 !important;
+.st-key-controls_panel button[data-variant="segmented_control"]:last-child {
+    border-radius: 0 6px 6px 0 !important;
 }
-.st-key-controls_panel button[data-variant="segmented_control"] + button,
-.st-key-controls_panel button[kind^="segmented_control"] + button {
+.st-key-controls_panel button[data-variant="segmented_control"] + button {
     border-left-width: 0 !important;
-}
-.st-key-controls_panel button[data-variant="segmented_control"][data-selected],
-.st-key-controls_panel button[data-variant="segmented_control"][aria-pressed="true"],
-.st-key-controls_panel button[kind="segmented_controlActive"] {
-    background: var(--app-accent) !important;
-    color: var(--app-on-accent) !important; font-weight: 650;
-}
-.st-key-controls_panel button[data-variant="segmented_control"]:hover:not(:disabled),
-.st-key-controls_panel button[kind^="segmented_control"]:hover:not(:disabled) {
-    filter: brightness(1.12);
 }
 .st-key-controls_panel button { min-height: 32px; border-radius: 6px; font-size: 0.82rem; }
 .st-key-reset_graph button { background: transparent !important; }
@@ -153,23 +137,33 @@
 }
 .st-key-run_action button { min-height: 40px; font-weight: 650; }
 .st-key-controls_panel [data-testid="stExpander"] { border: 0; border-top: 1px solid var(--app-border); border-radius: 0; }
-.st-key-algorithm_comparison table { width: 100%; table-layout: fixed; }
-.st-key-algorithm_comparison :is(th, td) {
-    padding: 0.3rem 0.2rem;
-    font-size: 0.75rem;
-    overflow-wrap: anywhere;
-}
-.st-key-algorithm_comparison th * { white-space: normal; overflow-wrap: anywhere; }
-.st-key-algorithm_comparison th:nth-child(2) { width: 12%; }
-.st-key-algorithm_comparison th:nth-child(3) { width: 22%; }
-.st-key-algorithm_comparison summary { background: var(--app-surface); }
+/* Results tables: boxed, light header row, soft row and column lines, numbers centred. */
+.compact-table { margin: 0.25rem 0 1rem; border-collapse: separate; border-spacing: 0; overflow: hidden;
+    border: 1px solid var(--app-border); border-radius: 6px; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.compact-table :is(th, td) { padding: 0.4rem 0.75rem; text-align: center; color: var(--app-text);
+    border-bottom: 1px solid color-mix(in srgb, var(--app-border) 45%, transparent); }
+.compact-table :is(th, td) + :is(th, td) { border-left: 1px solid color-mix(in srgb, var(--app-border) 45%, transparent); }
+.compact-table th { background: var(--app-surface); font-weight: 600; border-bottom-color: var(--app-border); }
+.compact-table tr:last-child td { border-bottom: 0; }
+.comparison-table { width: 100%; table-layout: fixed; }
+.summary-table, .runs-table { width: 100%; }
+.summary-table td { white-space: nowrap; }
+.comparison-table :is(th, td):first-child { width: 28%; text-align: left; }
+/* Edge list: centred, half the panel wide. */
+.edge-table { width: 60%; min-width: 12rem; max-width: 22rem; margin: 0.25rem auto 0.75rem; }
+.edge-table :is(th, td) { width: 50%; }
+/* Result card: same quiet border as the inputs. */
+[class*="st-key-result_card"] { border: 1px solid var(--app-border) !important; border-radius: 6px !important; padding: 0.75rem 1rem !important; }
+.graph-status { color: var(--app-success); font-size: 0.82rem; font-weight: 600; }
 .st-key-graph_header h3 { font-size: 1rem; font-weight: 500; color: var(--app-muted) !important; }
-.st-key-controls_panel [data-baseweb="input"]:focus-within,
-.st-key-controls_panel [data-baseweb="select"] > div:focus-within {
+.st-key-controls_panel [data-testid="stNumberInputContainer"]:focus-within,
+.st-key-controls_panel [role="group"]:has(> [role="combobox"]):focus-within {
     outline: 2px solid color-mix(in srgb, var(--app-accent) 35%, transparent);
     outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
     .st-key-controls_panel button { transition: none !important; }
 }
+/* Dataset sizes appear only in the open list, quieter than the name. */
+.dataset-details { margin-left: 0.5rem; font-size: 0.75rem; opacity: 0.55; }
 </style>

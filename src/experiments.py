@@ -1,6 +1,5 @@
 """Summarise solver runs for a single graph in comparable groups."""
 
-from collections import Counter
 from statistics import mean
 
 from .reporting import is_success, lowest_unsuccessful_conflicts, summarize_results
@@ -26,7 +25,6 @@ def comparison_groups(results):
             setups, key=lambda setup: (setup[0], setup[1] or 0, repr(setup[2])),
         ):
             trials = setups[algorithm, max_calls, parameters]
-            reasons = Counter(result.termination_reason for result in trials)
             completed = [result for result in trials if result.termination_reason != "cancelled"]
             samples = []
             seen_seeds = set()
@@ -52,11 +50,5 @@ def comparison_groups(results):
                 "Lowest conflicts": min(conflicts, default=None),
                 "Fewest colours in success": min(colours, default=None),
                 "Lowest unsuccessful conflicts": lowest_unsuccessful_conflicts(samples),
-                "Mean calls (BT)": mean(result.recursive_calls for result in samples)
-                if algorithm == "backtracking" and samples else None,
-                "Mean generations": mean(result.generations_completed for result in samples)
-                if algorithm != "backtracking" and samples else None,
-                "Termination": ", ".join(f"{reason.replace('_', ' ')}: {count}"
-                                         for reason, count in sorted(reasons.items())),
             })
         yield scenario, rows

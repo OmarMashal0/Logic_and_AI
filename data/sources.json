@@ -38,13 +38,5 @@
     "vertices": 250,
     "unique_edges": 15668,
     "duplicate_records": 0
-  },
-  {
-    "file": "DSJC500.5.col",
-    "source": "https://mat.tepper.cmu.edu/COLOR04/INSTANCES/DSJC500.5.col",
-    "sha256": "6ad680975652ea6c1d57652c90aba96cba25c4b921b670281c813edbd2ef7708",
-    "vertices": 500,
-    "unique_edges": 62624,
-    "duplicate_records": 0
   }
 ]
