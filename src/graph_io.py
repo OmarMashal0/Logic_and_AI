@@ -65,7 +65,8 @@ def parse_dimacs(value: str | bytes, source_name: str = "Uploaded graph") -> Par
         if not parts or parts[0] == "c":
             continue
         if parts[0] == "p":
-            if n is not None or len(parts) != 4 or parts[1] != "edge":
+            # Most files say "p edge"; some benchmark sets say "p col".
+            if n is not None or len(parts) != 4 or parts[1] not in ("edge", "col"):
                 raise ValueError(f"Line {line}: expected one 'p edge n m' header.")
             try:
                 n, declared = int(parts[2]), int(parts[3])

@@ -42,3 +42,8 @@ class LegacyDimacsTests(unittest.TestCase):
         parsed = graph_io.parse_dimacs("p edge 2 2\ne 1 2\ne 2 1")
         self.assertEqual(parsed.graph.edges, ((0, 1),))
         self.assertEqual(parsed.duplicates_ignored, 1)
+
+    def test_header_may_say_col(self):
+        # Some published benchmark files write "p col" instead of "p edge".
+        parsed = graph_io.parse_dimacs("c comment\np col 3 2\ne 1 2\ne 2 3")
+        self.assertEqual(parsed.graph.edges, ((0, 1), (1, 2)))
