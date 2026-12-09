@@ -40,6 +40,7 @@ def hill_climb(
             # Hasnaa - 260759 - MA Part 2 | Check the MA stop signal during repair
             if stop is not None and stop():
                 return colouring
+            # Ziad Mostafa - 257403 - MA Part 1 | Hill climbing repair
             neighbour_counts = {}
             for neighbour in neighbours:
                 colour = colouring[neighbour]

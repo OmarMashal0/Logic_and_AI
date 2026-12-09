@@ -321,7 +321,7 @@ def _render_backtracking_limits(disabled):
     return seconds, int(calls) or None
 
 
-# Eyad - 260727 - GA Part 2 | Algorithm selection and GA controls.
+# Eyad - 260727 - GA Part 2 | Algorithm selection and GA controls
 def _render_algorithm_settings(running):
     """Return the chosen algorithm, validated settings and requested run count.
 
@@ -404,7 +404,7 @@ def render_workspace_page(graph_renderer=None):
                     graph_result = render_evolution_results(st.session_state["evolution_batch"], runs)
             if st.session_state.get("comparison_results"):
                 render_comparison(st.session_state["comparison_results"])
-            # Eyad - 260727 - GA Part 2 | Run and worker startup
+            # Eyad - 260727 - GA Part 2 | Run / Stop bar and worker startup
             # Run and Stop share one fixed place at the bottom of the panel.
             with st.container(key="run_action"):
                 job = st.session_state.get("job")

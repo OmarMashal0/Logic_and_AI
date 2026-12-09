@@ -10,7 +10,7 @@ from ..reporting import is_success
 from .theme import DEFAULT_THEME, get_palette
 
 
-# Nada - 256484 - GA Part 1 | Ongoing fitness and diversity chart maintenance
+# Eyad - 260727 - GA Part 2 | Fitness and diversity charts
 def _render_history_chart(history, fields, label, height, *, solution_generation=None):
     """Plot the requested history fields with the current workspace palette.
 
@@ -63,7 +63,7 @@ def _render_history_chart(history, fields, label, height, *, solution_generation
     st.vega_lite_chart(spec=spec, theme=None, width="stretch")
 
 
-# Nada - 256484 - GA Part 1 | Ongoing verification of live chart updates
+# Eyad - 260727 - GA Part 2 | Live chart updates
 def render_evolution_history(history, *, solution_generation=None):
     """Show the latest complete statistics and the live or final charts."""
     if history:
@@ -98,9 +98,10 @@ def render_evolution_results(batch, requested_runs):
         st.success(f"{successes} of {len(results)} runs found a zero-conflict colouring.")
     else:
         st.warning("No run found a zero-conflict colouring. This does not prove that k colours are impossible.")
-    # Nada - 256484 - GA Part 1 | Ongoing maintenance of the lowest-conflict display
+    # Eyad - 260727 - GA Part 2 | Lowest-conflict display
     if successes < len(results):
         st.caption(f"Lowest conflicts across unsuccessful runs: {lowest if lowest is not None else 'unavailable'}")
+    # Eyad - 260727 - GA Part 2 | One row per run
     html_table(("Run", "Seed", "Outcome", "Generations", "Time", "Conflicts"), [
         (index, result.seed, reasons.get(result.termination_reason, result.termination_reason),
          result.generations_completed, _format_ms(result.elapsed_ms),
@@ -127,7 +128,7 @@ def render_evolution_results(batch, requested_runs):
     return results[best_run]
 
 
-# Hasnaa - 260759 - MA Part 2 | Compare collected runs for the current graph
+# Shared table helpers (final polish)
 SOLVER_NAMES = {"BT": "Backtracking", "GA": "Genetic", "MA": "Memetic"}
 
 
@@ -143,6 +144,7 @@ def html_table(headers, rows, key):
     st.html(f'<table class="compact-table {key}"><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>')
 
 
+# Hasnaa - 260759 - MA Part 2 | Compare collected runs for the current graph
 def render_comparison(results):
     """Show one small table per goal and time limit."""
     with st.container(key="algorithm_comparison"), st.expander("Algorithm comparison"):
