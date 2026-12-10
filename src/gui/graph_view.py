@@ -25,8 +25,7 @@ def class_colour(colour: int) -> str:
     return f"hsl({colour * 137.508 % 360:.1f}, 45%, 66%)"
 
 
-# Ziad Mostafa - 257403 - MA Part 1
-# Graph visualisation.
+# Ziad Mostafa - 257403 - MA Part 1 | Graph visualisation
 def render_graph(graph: Graph, result: SolverResult | None = None) -> None:
     """Draw the graph, using a complete solver assignment when available.
 

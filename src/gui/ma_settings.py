@@ -6,7 +6,6 @@ from .ga_settings import render_ga_settings
 
 
 # Hasnaa - 260759 - MA Part 2 | MA settings and repair limit
-# TODO(Ziad Mostafa - 257403): rewrite this section; then it becomes his
 MA_DEFAULTS = {"repair_iterations": 1, "runs": 1}
 
 
