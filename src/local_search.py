@@ -4,8 +4,7 @@ from .graph_io import count_conflicts
 from .models import Graph
 
 
-# Ziad Mostafa - 257403 - MA Part 1
-# Hill climbing repair.
+# Ziad Mostafa - 257403 - MA Part 1 | Hill climbing repair
 def hill_climb(
     graph: Graph, chromosome: list[int] | tuple[int, ...], k: int, max_iterations: int,
     *, stop=None,

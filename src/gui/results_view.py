@@ -128,7 +128,7 @@ def render_evolution_results(batch, requested_runs):
     return results[best_run]
 
 
-# Shared table helpers (final polish)
+# Shared table helpers
 SOLVER_NAMES = {"BT": "Backtracking", "GA": "Genetic", "MA": "Memetic"}
 
 

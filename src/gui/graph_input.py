@@ -67,7 +67,7 @@ def _graph_preview():
     return st.session_state["graph_preview"]
 
 
-# Dataset list details (final polish)
+# Dataset list details
 @st.cache_data
 def _dataset_sizes():
     """Return (vertices, edges) for each bundled dataset, counted after parsing."""
